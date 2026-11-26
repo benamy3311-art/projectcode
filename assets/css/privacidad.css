@@ -52,3 +52,6 @@
   body { background: #fff; padding-bottom: 0; }
   .legal-pagina { margin-top: 0; }
 }
+
+.legal-lista { display: grid; gap: var(--e2); margin-top: var(--e3); padding-left: var(--e5); list-style: disc; max-width: 68ch; }
+.legal-lista li { font-size: 16px; line-height: 25px; color: var(--tinta-2); padding-left: var(--e1); }

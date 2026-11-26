@@ -50,7 +50,7 @@
     <article class="legal-pagina" aria-labelledby="titulo-privacidad">
       <p class="etiqueta">Privacidad</p>
       <h1 id="titulo-privacidad" class="titulo-seccion">Política de tratamiento de datos personales</h1>
-      <p class="legal-meta">Última actualización: 20 de noviembre de 2026</p>
+      <p class="legal-meta">Última actualización: 26 de noviembre de 2026</p>
       <p class="legal-intro">Esta política explica qué datos personales trata ProjectCode, para qué, con quién los comparte y qué derechos tiene la persona a la que esos datos pertenecen. Aplica al sitio <b>projectcodetools.com</b>, a la aplicación web de ventas de ProjectCode (<b>app.projectcodetools.com</b>) y a su integración con WhatsApp Business Platform, la aplicación de Meta llamada <b>Projectcode Mensajes</b>, que recibe los mensajes que los clientes de cada tienda envían al WhatsApp de esa tienda.</p>
 
       <nav class="legal-indice" aria-label="Contenido de esta página">
@@ -82,7 +82,9 @@
         <h2 id="t-datos">2. Qué datos se tratan</h2>
         <p><b>De sus clientes:</b> nombre, teléfono, notas de seguimiento comercial y, cuando se cotiza a una empresa, razón social, NIT, contacto, correo y ciudad.</p>
         <p><b>De sus asesores:</b> correo de la cuenta de Google con la que entran, nombre visible, sede asignada y registro de ingresos al sistema con fecha y navegador.</p>
-        <p><b>De las personas que escriben al WhatsApp de su tienda:</b> el número de teléfono, el nombre de perfil que tengan en WhatsApp (si lo tienen), la fecha y hora de cada mensaje y el contenido de los mensajes que envían. Cuando envían imágenes, audios, videos, documentos, ubicaciones o contactos, se guarda el tipo de mensaje, su identificador y el texto que lo acompañe; el archivo en sí no se descarga ni se guarda.</p>
+        <p><b>De las personas que escriben al WhatsApp de su tienda:</b> el número de teléfono, el nombre de perfil que tengan en WhatsApp (si lo tienen), la fecha y hora de cada mensaje y el contenido de los mensajes que envían. Cuando envían imágenes, audios, videos, documentos, ubicaciones o contactos, se guarda el tipo de mensaje, su identificador y el texto que lo acompañe; el archivo se pide a Meta solo cuando un asesor lo abre o cuando el asistente de la tienda lo lee, y ProjectCode no guarda una copia. También se guardan las respuestas que la tienda envía, desde la aplicación o, si sigue usando WhatsApp Business en el celular, desde allí.</p>
+        <p><b>Historial anterior, si la tienda lo autoriza:</b> al conectar su número, la tienda puede autorizar en su celular que Meta envíe las conversaciones de hasta los últimos seis meses y los contactos guardados en su WhatsApp Business. Si no lo autoriza, no se recibe nada anterior a la conexión.</p>
+        <p><b>De la tienda que conecta su WhatsApp:</b> los identificadores de su cuenta de WhatsApp Business y de su número, el nombre verificado del negocio y la credencial de acceso que entrega Meta. La credencial se guarda cifrada y solo la usa el servidor de ProjectCode; nadie la puede ver desde la aplicación.</p>
         <p><b>De quien pide una demo:</b> el nombre, la tienda, la ciudad y el número de WhatsApp que escribe en el formulario.</p>
         <p>No se tratan datos sensibles de forma intencional y ProjectCode no pide ni necesita contraseñas de WhatsApp ni de Facebook de las tiendas ni de sus clientes.</p>
       </section>
@@ -90,14 +92,14 @@
       <section class="legal-bloque" id="finalidad" aria-labelledby="t-finalidad">
         <h2 id="t-finalidad">3. Para qué</h2>
         <p>Para generar y guardar cotizaciones, hacerles seguimiento comercial, cuadrar la caja del día, medir la actividad del equipo de ventas y controlar quién tiene acceso al sistema.</p>
-        <p>Los mensajes de WhatsApp se usan para mostrarlos a los asesores de la tienda en el buzón de WhatsApp de la aplicación y para saber cuáles quedan por leer. No se usan para publicidad, ni para perfilar a las personas, ni para entrenar modelos de inteligencia artificial.</p>
+        <p>Los mensajes de WhatsApp se usan para mostrarlos a los asesores de la tienda en el buzón de la aplicación, para que puedan responder desde ahí, para saber cuáles quedan por leer y, si la tienda activa su asistente de WhatsApp, para que el asistente proponga o envíe respuestas con los productos y precios del catálogo de la tienda. No se usan para publicidad, ni para perfilar a las personas, y ProjectCode no los usa para entrenar modelos de inteligencia artificial.</p>
       </section>
 
       <section class="legal-bloque" id="terceros" aria-labelledby="t-terceros">
         <h2 id="t-terceros">4. Quién más los ve</h2>
         <p>Google (Firebase Authentication y Cloud Firestore) aloja la información. Las funciones de inteligencia artificial pasan por un servidor de ProjectCode que guarda las claves de acceso y comprueba que quien pregunta sea un asesor aprobado; desde ahí, el proveedor de inteligencia artificial que use su empresa recibe solo lo que el asesor envía a cada función: la pregunta, el pedido para armar un equipo, los productos del catálogo que se consultan y el contexto que el asesor escriba, que puede incluir datos personales si el asesor los escribe. La lectura de imágenes usa Google Gemini. Ninguno recibe la base de clientes. La propuesta comercial indica qué proveedores se usan y en qué país están.</p>
         <p><b>WhatsApp (Meta).</b> Los mensajes que sus clientes envían al número de WhatsApp Business de su tienda se reciben a través de WhatsApp Business Platform, de Meta Platforms, Inc., que entrega cada mensaje a un servidor de ProjectCode alojado en Vercel. Desde ahí se guardan en Cloud Firestore, de Google, junto con el resto de la información de su tienda. Meta trata esos mensajes según sus propias condiciones; puede consultarlas en los <a href="https://www.whatsapp.com/legal/business-terms" target="_blank" rel="noopener">Términos de WhatsApp Business</a>, la <a href="https://www.whatsapp.com/legal/business-policy" target="_blank" rel="noopener">Política de WhatsApp Business</a> y la <a href="https://www.facebook.com/privacy/policy/" target="_blank" rel="noopener">Política de privacidad de Meta</a>.</p>
-        <p>En la versión actual, los mensajes de WhatsApp <b>no se envían</b> a los proveedores de inteligencia artificial. ProjectCode no los vende ni los cede a terceros distintos de los que aquí se indican, y no escribe su contenido en registros técnicos.</p>
+        <p><b>Asistente de WhatsApp.</b> Solo si la tienda lo activa, el texto de la conversación y las imágenes que el cliente envíe pasan al proveedor de inteligencia artificial que use la tienda, en el momento de redactar cada respuesta. Si la tienda no lo activa, los mensajes de WhatsApp no se envían a ningún proveedor de inteligencia artificial. ProjectCode no vende los mensajes ni los cede a terceros distintos de los que aquí se indican, y no escribe su contenido en registros técnicos.</p>
       </section>
 
       <section class="legal-bloque" id="transferencias" aria-labelledby="t-transferencias">
@@ -119,7 +121,7 @@
 
       <section class="legal-bloque" id="eliminar-datos" aria-labelledby="t-eliminar">
         <h2 id="t-eliminar">8. Cómo pedir que se eliminen tus datos</h2>
-        <p>Si escribiste a un WhatsApp conectado a ProjectCode y quieres que se eliminen tu conversación y tus datos, sigue estos pasos:</p>
+        <p>El procedimiento completo, también para tiendas y asesores, está en <a href="../eliminacion-datos/">Eliminación de datos</a>. Si escribiste a un WhatsApp conectado a ProjectCode y quieres que se eliminen tu conversación y tus datos, sigue estos pasos:</p>
         <ol class="legal-pasos">
           <li>Escribe por WhatsApp al <a href="https://wa.me/573046217300" target="_blank" rel="noopener">304 621 7300</a> o por correo a <a href="mailto:benamy3311@gmail.com">benamy3311@gmail.com</a>, con el asunto &laquo;Eliminar mis datos&raquo;.</li>
           <li>Indica tu nombre, el número de teléfono desde el que escribiste y el nombre de la tienda a la que le escribiste.</li>
@@ -161,7 +163,7 @@
       <span>projectcode</span>
     </a>
     <p>Suite de ventas para tiendas de tecnología.</p>
-    <p class="pie-nota"><a href="#principal">Privacidad</a> · <a href="https://wa.me/573046217300" target="_blank" rel="noopener">WhatsApp 304 621 7300</a> · © 2026 ProjectCode</p>
+    <p class="pie-nota"><a href="#principal">Privacidad</a> · <a href="../terminos/">Términos</a> · <a href="../eliminacion-datos/">Eliminación de datos</a> · <a href="https://wa.me/573046217300" target="_blank" rel="noopener">WhatsApp 304 621 7300</a> · © 2026 ProjectCode</p>
   </footer>
 </body>
 </html>
