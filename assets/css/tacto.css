@@ -43,10 +43,9 @@
   --encoge: .97;          /* de dónde nace un flotante */
 
   /* ── Cuerpo: lo que se toca se despega un poco de lo que lo rodea ── */
-  --pista: #D3D2DE;                 /* el carril donde corre una píldora o un pulgar */
-  --borde-control: #8E8E99;         /* 3,2:1 sobre blanco: contorno mínimo de un control */
-  --sombra-toque: 0 1px 2px rgba(20, 20, 40, .10), 0 3px 8px -2px rgba(20, 20, 40, .16);
-  --sombra-contacto: 0 12px 28px -12px rgba(17, 17, 20, .45); /* bajo un objeto que flota: cae hacia abajo, no hace halo */
+  /* --pista y --borde-control los define estilos.css (un solo valor por tema) */
+  --sombra-toque: 0 1px 2px rgba(25, 21, 29, .10), 0 3px 8px -2px rgba(25, 21, 29, .16);
+  --sombra-contacto: 0 12px 28px -12px rgba(25, 21, 29, .45); /* bajo un objeto que flota: cae hacia abajo, no hace halo */
 }
 
 :root[data-registro="expresivo"] {
@@ -87,7 +86,7 @@
 :where(button:disabled) { cursor: default; }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--tinta);
+  outline: 2px solid var(--foco, var(--tinta));
   outline-offset: 2px;
 }
 
@@ -236,7 +235,7 @@
   transition: color var(--t-relevo) ease-out;
 }
 .segmentado label:has(:checked) { color: var(--tinta); }
-.segmentado label:has(:focus-visible) { outline: 2px solid var(--tinta); outline-offset: 2px; }
+.segmentado label:has(:focus-visible) { outline: 2px solid var(--foco, var(--tinta)); outline-offset: 2px; }
 .segmentado input { /* la zona de toque ocupa todo el alto de la pista, no solo el de la píldora */
   -webkit-appearance: none;
   appearance: none;
@@ -279,7 +278,7 @@
   border: 0;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 1px rgba(17, 17, 20, .08), var(--sombra-toque);
+  box-shadow: 0 0 0 1px rgba(25, 21, 29, .08), var(--sombra-toque);
   transition: scale var(--t-muelle-corto) var(--muelle-corto);
 }
 .deslizador::-moz-range-thumb {
@@ -288,7 +287,7 @@
   border: 0;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 1px rgba(17, 17, 20, .08), var(--sombra-toque);
+  box-shadow: 0 0 0 1px rgba(25, 21, 29, .08), var(--sombra-toque);
   transition: scale var(--t-muelle-corto) var(--muelle-corto);
 }
 /* el pulgar crece al agarrarlo: el dedo lo tapa y hay que seguir viéndolo */
