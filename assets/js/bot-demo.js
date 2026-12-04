@@ -52,12 +52,28 @@
   function vatios(p) { var m = p.nombre.match(/(\d{3})\s*W/i); return m ? parseInt(m[1], 10) : 0; }
 
   // ── Catálogo ───────────────────────────────────────────
+  // La app asigna la categoría canónica al cargar el catálogo (mapExcelCat en
+  // domain/domain.js). Aquí la misma equivalencia, para las categorías del
+  // catálogo de ejemplo.
+  var CATEGORIA_CANONICA = { 'PORTÁTILES': 'PORTÁTIL', 'PROCESADORES': 'PROCESADOR', 'BOARDS': 'BOARD',
+    'MEMORIA': 'MEMORIA', 'ALMACENAMIENTO': 'ALMACENAMIENTO', 'VIDEO': 'GRÁFICA', 'MONITORES': 'MONITOR',
+    'PERIFÉRICOS': 'PERIFÉRICOS' };
+  function categoriaDe(c, nombre) {
+    var n = String(nombre || '').toUpperCase();
+    if (c.name === 'FUENTES Y CAJAS') {
+      if (/CAJA/.test(n)) return 'CAJA';
+      if (/DISIPADOR|REFRIGERACI/.test(n)) return 'DISIPADOR';
+      return 'FUENTE';
+    }
+    return CATEGORIA_CANONICA[c.name] || c.name;
+  }
+
   function cargarCatalogo() {
     if (estado.catalogo) return Promise.resolve(estado.catalogo);
     return fetch(CATALOGO_URL).then(function (r) { return r.json(); }).then(function (d) {
       var plano = [];
       (d.categories || []).forEach(function (c) {
-        (c.products || []).forEach(function (p) { plano.push({ sku: p.sku, name: p.name, category: c.name, price: p.price }); });
+        (c.products || []).forEach(function (p) { plano.push({ sku: p.sku, name: p.name, category: categoriaDe(c, p.name), price: p.price }); });
       });
       estado.catalogo = AgentTools.normalizarCatalogo(plano, { unidad: 'cop' });
       return estado.catalogo;
@@ -78,12 +94,12 @@
   }
 
   function armarOficina(cat, presupuesto) {
-    var cpu = de(cat, 'PROCESADORES', /RYZEN 5 5600G/)[0];
-    var placa = de(cat, 'BOARDS', /AM4/)[0];
+    var cpu = de(cat, 'PROCESADOR', /RYZEN 5 5600G/)[0];
+    var placa = de(cat, 'BOARD', /AM4/)[0];
     var ram = de(cat, 'MEMORIA', /DDR4 16 GB/)[0];
     var ssd = de(cat, 'ALMACENAMIENTO', /500 GB/)[0];
-    var fuente = de(cat, 'FUENTES Y CAJAS', /FUENTE 550/)[0];
-    var caja = de(cat, 'FUENTES Y CAJAS', /CAJA MICRO ATX/)[0];
+    var fuente = de(cat, 'FUENTE', /FUENTE 550/)[0];
+    var caja = de(cat, 'CAJA', /CAJA MICRO ATX/)[0];
     if (!cpu || !placa || !ram || !ssd || !fuente || !caja) return null;
     var piezas = [
       { etiqueta: 'Procesador', producto: cpu }, { etiqueta: 'Placa', producto: placa },
@@ -95,15 +111,15 @@
   }
 
   function armarAM5(cat, uso, presupuesto) {
-    var placas = de(cat, 'BOARDS', /AM5/);
-    var cpus = de(cat, 'PROCESADORES', /RYZEN 5 7600\b|RYZEN 7 7700X\b|RYZEN 7 7800X3D/);
+    var placas = de(cat, 'BOARD', /AM5/);
+    var cpus = de(cat, 'PROCESADOR', /RYZEN 5 7600\b|RYZEN 7 7700X\b|RYZEN 7 7800X3D/);
     var rams = de(cat, 'MEMORIA', /DDR5/);
     var ssds = de(cat, 'ALMACENAMIENTO', /1 TB/);
-    var gpus = de(cat, 'VIDEO', /RTX|RX/);
-    var fuentes = de(cat, 'FUENTES Y CAJAS', /FUENTE/);
-    var cajas = de(cat, 'FUENTES Y CAJAS', /CAJA ATX/);
-    var aire = de(cat, 'FUENTES Y CAJAS', /DISIPADOR/);
-    var liquida = de(cat, 'FUENTES Y CAJAS', /REFRIGERACI/);
+    var gpus = de(cat, 'GRÁFICA', /RTX|RX/);
+    var fuentes = de(cat, 'FUENTE', /FUENTE/);
+    var cajas = de(cat, 'CAJA', /CAJA ATX/);
+    var aire = de(cat, 'DISIPADOR', /DISIPADOR/);
+    var liquida = de(cat, 'DISIPADOR', /REFRIGERACI/);
     if (!placas.length || !cpus.length || !rams.length || !ssds.length || !gpus.length || !fuentes.length || !cajas.length) return null;
 
     function fuentePara(gpu) {
@@ -171,7 +187,7 @@
   var RUIDO = { un: 1, una: 1, unos: 1, unas: 1, de: 1, del: 1, para: 1, el: 1, la: 1, los: 1, las: 1,
     y: 1, con: 1, quiero: 1, necesito: 1, busco: 1, pulgadas: 1, pulgada: 1, pulg: 1, tiene: 1, me: 1,
     por: 1, favor: 1, cotizame: 1, cuanto: 1, cuesta: 1, vale: 1, hay: 1, tienen: 1, ya: 1, que: 1,
-    monitor: 1, monitores: 1, pc: 1, equipo: 1 };
+    pc: 1, equipo: 1 };
 
   function buscarEnCatalogo(cat, consulta) {
     return AgentTools.ejecutar('buscar_productos', { consulta: consulta, limite: 3 }, { catalogo: cat });
