@@ -12,6 +12,11 @@
 // - /api/ai responde con la misma respuesta de prueba de api/ai.js
 //   (AI_STUB); el juego (juego.js) puede contestar la lectura de
 //   comprobantes y la respuesta sugerida.
+// - Quién entra: por defecto la dueña de la tienda (correo admin de la
+//   instancia, rol admin: ve Inventario, Resumen del día y Métricas). Con
+//   ?rol=asesor entra como asesora (vista de asesor) y con ?rol=jefe como jefe.
+//   Los datos de ejemplo (ventas, chats, equipos...) los siembra semilla.js;
+//   con ?vacio la demo arranca sin ellos (y como asesora, como era antes).
 // - /api/facturar responde en modo de prueba, como el servidor sin activar.
 // - Modo juego (?juego o window.PC_JUEGO): arranca el día desde cero.
 // - Salta la presentación inicial y marca la página como demo.
@@ -71,7 +76,11 @@
   }
 
   // ── Firestore en memoria ─────────────────────────────────
-  var USER = { email: 'asesor@tutienda.co', displayName: 'Ana Norte', uid: 'demo', photoURL: '', getIdToken: function () { return Promise.resolve('demo'); } };
+  // Rol de la sesión: admin (por defecto; el juego y ?vacio entran como asesor, como antes), jefe o asesor. El correo admin es el
+  // que deja el exportador en infrastructure/instancia.js (tapa los reales).
+  var ROL = (/[?&]rol=(asesor|jefe|admin)\b/.exec(location.search) || [0, (JUEGO || /[?&]vacio\b/.test(location.search)) ? 'asesor' : 'admin'])[1];
+  var CORREOS = { admin: 'admin@ejemplo.co', jefe: 'jefe@tutienda.co', asesor: 'asesor@tutienda.co' };
+  var USER = { email: CORREOS[ROL], displayName: 'Ana Norte', uid: 'demo', photoURL: '', getIdToken: function () { return Promise.resolve('demo'); } };
   var mem = {};
   var oyentes = {};   // ruta de colección → [fn]
   var oyentesDoc = {}; // ruta de documento → [fn]
@@ -85,7 +94,7 @@
 
   function datos(ruta) {
     if (mem[ruta]) return mem[ruta];
-    if (/^approved_users\//.test(ruta)) return { premium: true, ia: true, letra: 'A', sede: 'Sede Norte', nombre: USER.displayName.split(' ')[0], rol: 'asesor' };
+    if (/^approved_users\//.test(ruta)) return { premium: true, ia: true, letra: 'A', sede: 'Sede Norte', nombre: USER.displayName.split(' ')[0], rol: ROL === 'jefe' ? 'jefe' : 'asesor' };
     if (/^legal|terms|legal_acceptances/.test(ruta)) return { version: 999, aceptado: true };
     return null;
   }
@@ -192,7 +201,8 @@
   };
   var auth = {
     currentUser: USER,
-    onAuthStateChanged: function (cb) { setTimeout(function () { cb(USER); }, 50); return function () {}; },
+    // Si hay semilla (semilla.js), la sesión espera a que sus datos estén en memoria
+    onAuthStateChanged: function (cb) { setTimeout(function () { Promise.resolve(window.PC_DEMO && window.PC_DEMO.espera).then(function () { cb(USER); }); }, 50); return function () {}; },
     signInWithPopup: function () { return Promise.resolve({ user: USER }); },
     getRedirectResult: function () { return Promise.resolve({ user: null }); },
     signInWithRedirect: function () { return Promise.resolve(); },
@@ -213,7 +223,7 @@
   authFn.Auth = { Persistence: { LOCAL: 'local', SESSION: 'session' } };
   window.firebase = { initializeApp: function () { return {}; }, apps: [{}], app: function () { return {}; }, auth: authFn, firestore: firestore };
   // Para el juego: la hora de Firestore y el usuario de la demo
-  window.PC_DEMO = { TS: TS, usuario: USER };
+  window.PC_DEMO = { TS: TS, usuario: USER, rol: ROL, mem: mem, aplicar: aplicar, avisar: avisar };
 
   // ── Servidor de prueba: /api/ai y /api/facturar ──────────
   function json(r, ms) { return new Promise(function (ok) { setTimeout(function () { ok(new Response(JSON.stringify(r), { status: 200, headers: { 'Content-Type': 'application/json' } })); }, ms || 400); }); }
@@ -225,6 +235,15 @@
       var msgs = p.messages || [], ultimo = msgs[msgs.length - 1] || {};
       // El juego sabe qué dice cada comprobante y qué conviene responder
       if (p.perfil === 'leer' && window.PC_JUEGO_IA && window.PC_JUEGO_IA.leer) return json({ texto: JSON.stringify(window.PC_JUEGO_IA.leer()), llamadas: [], fin: 'fin', uso: { entrada: 0, salida: 0 }, modelo: 'demo' }, 900);
+      // Armar 3 opciones: la demo elige de la lista que manda la app (barato, medio y caro por categoría)
+      if (p.perfil === 'armar') {
+        var porCat = {};
+        String(ultimo.texto || '').split('\n').forEach(function (l) { var m = /^(p\d+) \| ([^|]+) \| /.exec(l); if (m) (porCat[m[2].trim()] = porCat[m[2].trim()] || []).push(m[1]); });
+        var cats = Object.keys(porCat);
+        var op = function (k) { return cats.map(function (c) { var l = porCat[c]; return l[Math.min(l.length - 1, Math.floor((l.length - 1) * k))]; }); };
+        var textos = ['Un equipo sólido para el día a día y juegos en calidad media: arranca rápido y tiene espacio de sobra.', 'El punto justo: juega en alto a 1080p, y la memoria y el disco rápidos hacen que todo abra al instante.', 'Para jugar en alto por años y hacer stream sin trabarse: la tarjeta gráfica y el procesador tienen margen de sobra.'];
+        return json({ texto: JSON.stringify({ opciones: [{ nombre: 'Ajustada', ids: op(0), texto: textos[0] }, { nombre: 'Equilibrada', ids: op(0.5), texto: textos[1] }, { nombre: 'Potente', ids: op(0.62), texto: textos[2] }] }), llamadas: [], fin: 'fin', uso: { entrada: 0, salida: 0 }, modelo: 'demo' }, 1400);
+      }
       if (p.perfil === 'texto' && window.PC_JUEGO_IA && window.PC_JUEGO_IA.sugerir) return json({ texto: window.PC_JUEGO_IA.sugerir(String(ultimo.texto || '')), llamadas: [], fin: 'fin', uso: { entrada: 0, salida: 0 }, modelo: 'demo' }, 700);
       var r;
       if (ultimo.rol === 'herramienta') {
@@ -234,6 +253,38 @@
         r = { texto: '', llamadas: [{ id: 'demo-1', nombre: 'buscar_productos', args: { consulta: String(ultimo.texto || '').slice(0, 80) } }], fin: 'herramientas', uso: { entrada: 0, salida: 0 }, modelo: 'demo' };
       }
       return json(r, 600);
+    }
+    // WhatsApp fase 2: con ?wa=real la demo hace de Meta (envía, entrega y lee)
+    if (typeof url === 'string' && /\/api\/whatsapp-enviar(\?|$)/.test(url)) {
+      var real = /[?&]wa=real\b/.test(location.search);
+      if (!op || !op.method || op.method === 'GET') return json({ modo: real ? 'real' : 'prueba', listo: real }, 150);
+      var b = {}; try { b = JSON.parse(op.body); } catch (e) {}
+      var wamid = 'wamid.demo' + Date.now().toString(36);
+      var ruta = 'wa_conversations/' + b.to + '/mensajes/' + wamid;
+      mem[ruta] = { dir: 'out', tipo: b.tipo === 'imagen' ? 'image' : 'text', texto: b.texto || '', at: TS(Date.now()), estado: 'sent', enviadoPor: USER.email };
+      avisar(ruta);
+      setTimeout(function () { mem[ruta] = aplicar(mem[ruta], { estado: 'delivered' }); avisar(ruta); }, 1500);
+      setTimeout(function () { mem[ruta] = aplicar(mem[ruta], { estado: 'read' }); avisar(ruta); }, 4000);
+      return json({ ok: true, modo: 'real', wamid: wamid }, 300);
+    }
+    // La imagen que mandó el cliente (fase 2): un comprobante de ejemplo
+    if (typeof url === 'string' && /\/api\/whatsapp-media(\?|$)/.test(url)) {
+      var cv = document.createElement('canvas'); cv.width = 400; cv.height = 640;
+      var x = cv.getContext('2d');
+      x.fillStyle = '#F4F4F7'; x.fillRect(0, 0, 400, 640); x.fillStyle = '#5B2A86'; x.fillRect(0, 0, 400, 170);
+      x.fillStyle = '#fff'; x.font = '700 30px sans-serif'; x.fillText('Transferencia exitosa', 24, 120);
+      x.fillStyle = '#141519'; x.font = '700 36px sans-serif'; x.fillText('$ 1.490.000', 24, 260);
+      x.font = '500 20px sans-serif'; x.fillText('Para: Tienda Demo SAS', 24, 320); x.fillText('Referencia: M55120983', 24, 360);
+      return json({ mime: 'image/jpeg', base64: cv.toDataURL('image/jpeg', 0.85).split(',')[1] }, 500);
+    }
+    // Conexión con WhatsApp: en la demo, la cuenta sale sin conectar hasta que se conecta
+    if (typeof url === 'string' && /\/api\/whatsapp-conexion(\?|$)/.test(url)) {
+      if (op && op.method === 'POST') window.__waSuscrita = true;
+      return json({ listo: true, faltaWaba: false, numero: { id: '100000000000000', mostrar: '+1 555-000-0000', nombre: 'Tienda Demo', estado: 'CONNECTED', calidad: 'GREEN', plataforma: 'CLOUD_API' }, enCuenta: true, apps: window.__waSuscrita ? ['App de la tienda'] : [], suscrita: !!window.__waSuscrita }, 500);
+    }
+    // La última unidad entre cajas: en la demo hay una sola caja, siempre alcanza
+    if (typeof url === 'string' && /\/api\/existencias(\?|$)/.test(url)) {
+      return json({ ok: true, apartado: false, avisos: [] }, 250);
     }
     if (typeof url === 'string' && /\/api\/facturar(\?|$)/.test(url)) {
       var F = window.FacturaElectronica;

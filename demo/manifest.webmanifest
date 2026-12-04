@@ -1,7 +1,7 @@
 {
-  "name": "Cotizador Web",
-  "short_name": "Cotizador",
-  "description": "Cotizador de equipos de cómputo: catálogo, escaneo por IA y documentos.",
+  "name": "ProjectCode · Suite de ventas",
+  "short_name": "ProjectCode",
+  "description": "Suite de ventas para tiendas de tecnología: chats, cotizaciones, ventas e inventario.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "./index.html",

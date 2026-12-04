@@ -29,7 +29,7 @@ const EXCEL_MAP = {
   'PROCESADORES': 'PROCESADOR',
   'TARJETAS DE VIDEO': 'GRÁFICA', 'TARJETAS': 'GRÁFICA',
   'UNIDADES SSD': 'ALMACENAMIENTO', 'SSD / DISCOS DUROS': 'ALMACENAMIENTO', 'SSD': 'ALMACENAMIENTO', 'DISCOS': 'ALMACENAMIENTO',
-  'CAJAS': 'CAJA', 'ENSAMBLADOS': 'ENSAMBLADO', 'ENSAMBLADO': 'ENSAMBLADO', 'COMBOS': 'ENSAMBLADO', 'COMBO': 'ENSAMBLADO', 'EQUIPOS ENSAMBLADOS': 'ENSAMBLADO', 'EQUIPOS': 'ENSAMBLADO',
+  'CAJAS': 'CAJA', 'ENSAMBLADOS': 'ENSAMBLADO', 'ENSAMBLADO': 'ENSAMBLADO', 'COMBOS PERIFERICOS': 'PERIFÉRICOS', 'COMBOS PERIFÉRICOS': 'PERIFÉRICOS', 'COMBOS': 'ENSAMBLADO', 'COMBO': 'ENSAMBLADO', 'EQUIPOS ENSAMBLADOS': 'ENSAMBLADO', 'EQUIPOS': 'ENSAMBLADO',
   // El PDF renombró "EQUIPOS ENSAMBLADOS…" a "COMPUTADORES DE ESCRITORIO" (y sumó
   // "… CON TARJETA GRAFICA", que entra por el matcher de prefijo). Sin esta clave los
   // equipos de escritorio no mapeaban y caían al matcher por nombre, que a varios los
@@ -67,7 +67,7 @@ function mapExcelCat(cat) {
   return null;
 }
 const CATS = [
-  { k: ['port\u00e1til', 'portatil', 'laptop', 'notebook', 'omen ', 'pavilion', 'aspire', 'vivobook', 'zenbook', 'inspiron', 'latitude', 'thinkpad', 'macbook', 'ideapad', 'acer nitro', 'stealth', 'razer blade', 'tuf a15', 'tuf gaming f', 'rog strix scar', 'rog gu6', 'rog g8', 'gaming rog', 'loq 1', 'msi thin', 'msi katana', 'msi cyborg', 'msi vector', 'cougar duoface', 'legion ', '16 gamer', '15 gamer'], v: 'PORT\u00c1TIL' },
+  { k: ['port\u00e1til', 'portatil', 'laptop', 'notebook', 'omen ', 'pavilion', 'aspire', 'vivobook', 'zenbook', 'inspiron', 'latitude', 'thinkpad', 'macbook', 'ideapad', 'acer nitro', 'stealth', 'razer blade', 'tuf a15', 'tuf gaming f', 'rog strix scar', 'rog gu6', 'rog g8', 'gaming rog', 'loq 1', 'msi thin', 'msi katana', 'msi cyborg', 'msi vector', 'legion ', '16 gamer', '15 gamer'], v: 'PORT\u00c1TIL' },
   { k: ['caja', 'case', 'gabinete', 'nzxt', 'fractal', 'aerocool', 'gamemax', 'phanteks', 'lian li'], v: 'CAJA' },
   { k: ['fuente', 'psu', 'evga', 'seasonic', 'antec', '80plus', '80 plus', 'probe', 'superflower', 'thermaltake', 'cybercore'], v: 'FUENTE' },
   { k: ['board', 'motherboard', 'b550', 'b650', 'b850', 'b860', 'b760', 'b660', 'b560', 'a620', 'a820', 'x670', 'x870', 'z790', 'z890', 'z890e', 'h610', 'h810', 'prime b', 'rog strix b', 'tuf gaming b', 'tuf b', 'mag b', 'msi pro b', 'pro b'], v: 'BOARD' },
@@ -101,10 +101,14 @@ const STRONG_TYPES = [
   // ensuciaba el catálogo y además les daba la garantía de fabricante del equipo.
   // Van primero: la caja externa dice "NVMe" y si no, caería en ALMACENAMIENTO.
   { re: /^(funda|maletin|maletín|morral|bolso|estuche|guaya)\b/, v: 'ACCESORIO PORTÁTIL' },
-  { re: /(funda|maletin|maletín|morral|estuche|cargador|base|caja\s+externa|soporte|adaptador)[\s\S]*\b(portatil|portátil|laptop)\b/, v: 'ACCESORIO PORTÁTIL' },
+  { re: /(funda|maletin|maletín|morral|estuche|cargador|base|caja\s+externa|soporte|adaptador|power\s*bank|bateria|batería)[\s\S]*\b(portatil|portátil|laptop)\b/, v: 'ACCESORIO PORTÁTIL' },
   { re: /^(kit|portatil|portátil|memoria|ram)?\s*ddr[2345]\b/, v: 'MEMORIA' },
+  // Un nombre que ARRANCA con "PORTÁTIL" es un portátil aunque diga "SSD" o
+  // "NVMe" en la ficha ("PORTÁTIL 14" CORE I5 16 GB 512 GB SSD"). Sin esta
+  // regla caía en ALMACENAMIENTO y se llevaba la garantía y el IVA del disco.
+  { re: /^(portatil|portátil|laptop|notebook)\b(?!\s*ddr)/, v: 'PORTÁTIL' },
   { re: /\b(board|motherboard|mainboard)\b/, v: 'BOARD' },
-  { re: /\b(ssd|nvme|hdd)\b|disco\s+duro|s[oó]lido\s+sata|estado\s+s[oó]lido/, v: 'ALMACENAMIENTO' },
+  { re: /\b(ssd|nvme|hdd)\b|disco\s+duro|s[oó]lido\s+sata|estado\s+s[oó]lido|\b\d+\s*teras?\s+sata\b/, v: 'ALMACENAMIENTO' },
   // Tarjetas de memoria y USB: el proveedor de Lago las agrupa bajo "MEMORIAS",
   // pero guardan datos, no son RAM. Anclado al inicio Y exigiendo capacidad para
   // no capturar hubs, cables ni teclados que solo mencionan "USB" de pasada.
@@ -123,6 +127,9 @@ const STRONG_TYPES = [
   { re: /^(timon|timón|simulador|volante|palanca\s+driving)\b/, v: 'SIMULADOR' },
   { re: /^(router|switch|access\s*point|repetidor|modem|módem|bluethoot|bluetooth)\b/, v: 'RED' },
   { re: /^(adaptador|cable|tarjeta)\b[\s\S]*(\blan\b|rj45|\bred\b|wifi|ethernet|inalambric)/, v: 'RED' },
+  // Cables, adaptadores y brazos/soportes de monitor: traen "4K 240Hz" o "MONITOR"
+  // en el nombre y sin esta regla caen en MONITOR por "hz" o por sección.
+  { re: /^(cable|adaptador|convertidor|splitter|brazo|soporte\s+para\s+monitor|base\s+monitor)\b/, v: 'ACCESORIOS' },
   { re: /(espuma\s+limpiadora|limpiador|limpieza|aire\s+comprimido|alcohol\s+isoprop|silicona\s+desmoldante|microfibra|removedor)/, v: 'LIMPIEZA' }
 ];
 
@@ -164,10 +171,10 @@ function getCat(n) {
   // PRIORITY 2: "PORTATIL DDR" / "KIT DDR" = memoria, NO portátil
   if (/^(portatil|port\u00e1til|kit)\s+ddr/i.test(l)) return 'MEMORIA';
   // PRIORITY 3: Laptops with brand/model + full spec pattern (BRAND MODEL/PROC+RAM+...)
-  if (/\//.test(l) && /\+/.test(l) && /(core|ryzen|ryz|ultra)\s/i.test(l) && /\d+g/i.test(l)) {
-    // Has slash + plus + processor keyword + RAM size → likely laptop or ensamblado
+  if (/\//.test(l) && /\+/.test(l) && /(core|ryzen|ryz|ultra|celeron|pentium|athlon|snapdragon|apple\s+m[1-5])\s/i.test(l) && /\d+\s*(?:g|tb)/i.test(l)) {
+    // Has slash + plus + processor keyword + RAM/storage size → likely laptop or ensamblado
     // Check if it has laptop-specific patterns
-    if (/\d+[,.]?\d*["\u201d]/.test(l) || /fhd|qhd|uhd|wuxga|oled/i.test(l)) return 'PORT\u00c1TIL';
+    if (/\d+[,.]?\d*["\u201d″]/.test(l) || /fhd|qhd|uhd|wuxga|wqxga|wqhd|waxga|oled/i.test(l)) return 'PORT\u00c1TIL';
   }
   // PRIORITY 4: tipo inequívoco por el nombre. Va ANTES de las marcas porque
   // Patriot, Viper, ADATA y Kingston fabrican RAM *y* SSD: la marca sola no
@@ -302,6 +309,17 @@ function safeImgSrc(s) {
 }
 function applyDisc(p) { return S.discountOn ? p * (1 - S.discountPct / 100) : p }
 
+// IVA de la empresa (domain/empresa.js, "Mi empresa"). Sin esa configuración
+// cargada, 19 % como siempre. Si la empresa no es responsable de IVA, ningún
+// producto se trata como gravado: los precios son finales.
+function _empresaCfg() {
+  var g = (typeof window !== 'undefined' && window) || (typeof globalThis !== 'undefined' && globalThis) || {};
+  return g.Empresa || null;
+}
+function ivaFactor() { var E = _empresaCfg(); return E ? E.factorIva() : 1.19; }
+function cobraIva() { var E = _empresaCfg(); return E ? E.cobraIva() : true; }
+function ivaTarifa() { var E = _empresaCfg(); return E ? E.tarifaIva() : 19; }
+
 // ============================================================
 // SECCIÓN: MOTOR DE CÁLCULOS CENTRALIZADO
 // Única fuente de verdad para totales, IVA, retefuente, descuento.
@@ -318,14 +336,16 @@ function calcEngine() {
   var totalUnits = 0;
 
   var lines = [];
+  var fIva = ivaFactor();
+  var empresaCobra = cobraIva();
   for (var i = 0; i < sorted.length; i++) {
     var it = sorted[i];
     var cat = it._cat || getCat(it.name);
-    var isIva = it.iva !== false;
+    var isIva = empresaCobra && it.iva !== false;
     var unitBase = it.price * 1000;                   // precio original (con IVA si aplica)
     var unitDisc = applyDisc(it.price) * 1000;        // precio con descuento
     var lineTotal = unitDisc * it.qty;
-    var unitSinIva = isIva ? round2(unitDisc / 1.19) : unitDisc;
+    var unitSinIva = isIva ? round2(unitDisc / fIva) : unitDisc;
     var lineIva = isIva ? round2((unitDisc - unitSinIva) * it.qty) : 0;
 
     totalConIva += lineTotal;
@@ -341,8 +361,8 @@ function calcEngine() {
     });
   }
 
-  var subtotalSinIva = Math.round(totalGravado / 1.19);
-  var ivaAmount = Math.round(totalGravado - subtotalSinIva);   // = totalGravado/1.19 * 0.19
+  var subtotalSinIva = Math.round(totalGravado / fIva);
+  var ivaAmount = Math.round(totalGravado - subtotalSinIva);   // = totalGravado/1.19 * 0.19 con la tarifa general
   var reteBase = subtotalSinIva + totalExcluido;               // retefuente sobre base sin IVA (gravados + excluidos)
   var reteAmount = S.reteOn ? Math.round(reteBase * 0.025) : 0;
   var netoAPagar = totalConIva - reteAmount;
@@ -418,9 +438,6 @@ var EQUIPO_DEFAULT_PRICE = 2619000; // Precio base equipo excluido IVA
 function buildBillingBreakdown(item, totalConIva, overrides) {
   overrides = overrides || {};
 
-  // Equipo principal — excluido de IVA
-  var equipoPrice = (overrides.equipo && overrides.equipo.price !== undefined)
-    ? overrides.equipo.price : EQUIPO_DEFAULT_PRICE;
   var equipoSku = (overrides.equipo && overrides.equipo.sku) || item.sku || '';
 
   // Companions activos
@@ -436,7 +453,7 @@ function buildBillingBreakdown(item, totalConIva, overrides) {
 
     companions.push({
       key: bc.key, sku: sku, name: name,
-      price: price, iva: bc.iva, on: isOn
+      price: price, iva: bc.iva && cobraIva(), on: isOn
     });
 
     if (isOn && price > 0) {
@@ -444,17 +461,24 @@ function buildBillingBreakdown(item, totalConIva, overrides) {
     }
   }
 
+  // Equipo principal — excluido de IVA. Sin precio escrito va a su tope, pero
+  // nunca por encima de lo que queda del total (no facturar más que la venta).
+  var equipoPrice = (overrides.equipo && overrides.equipo.price !== undefined)
+    ? overrides.equipo.price
+    : Math.min(EQUIPO_DEFAULT_PRICE, Math.max(0, totalConIva - sumCompanions));
+
   // Servicio Técnico = residuo
   var residuo = totalConIva - equipoPrice - sumCompanions;
   if (residuo < 0) residuo = 0;
-  // Servicio es gravado al 19%, así que: subtotal = residuo/1.19, iva = residuo - subtotal
-  var servicioSubtotal = round2(residuo / 1.19);
+  // Servicio es gravado a la tarifa general (19 %): subtotal = residuo/1.19,
+  // iva = residuo - subtotal. Si la empresa no cobra IVA, todo es subtotal.
+  var servicioSubtotal = round2(residuo / ivaFactor());
   var servicioIva = round2(residuo - servicioSubtotal);
 
   return {
     equipo: { sku: equipoSku, name: item.name, price: equipoPrice, iva: false },
     companions: companions,
-    servicio: { sku: SERVICIO_SKU, name: 'SERVICIO TECNICO', price: residuo, subtotal: servicioSubtotal, ivaAmount: servicioIva, iva: true },
+    servicio: { sku: SERVICIO_SKU, name: 'SERVICIO TECNICO', price: residuo, subtotal: servicioSubtotal, ivaAmount: servicioIva, iva: cobraIva() },
     totalFacturado: equipoPrice + sumCompanions + residuo
   };
 }
@@ -566,40 +590,48 @@ function parseComboComponents(name, itemCat) {
 
   function labelFor(tok) {
     let lo = tok.toLowerCase().trim();
-    // RAM: e.g. "16GB D4", "16GB D5", "32G D5", "8GB D5 NO EXP"
-    if (/^\d+g[b]?\s+d[45]/i.test(lo)) return 'Memoria RAM';
+    // RAM: e.g. "16GB D4", "16GB D5", "Ram 16 GB D5", "16GB DDR5", "16GB DR", "16GB"
+    if (/^\d+\s*g[b]?\s+(?:d[45]|ddr[345x]*|lpddr[45x]*|dr[45]?)\b/i.test(lo)) return 'Memoria RAM';
+    if (/\bram\b/i.test(lo) && !/\b(?:rtx|gtx|rx|vram)\b/i.test(lo)) return 'Memoria RAM';
     if (/^d[45]\s*rgb/i.test(lo)) return null; // suffix
     if (/^\d+w\s*bz$/i.test(lo) || /^\d+w$/i.test(lo)) return 'Fuente de poder';
     if (/^600w|650w|750w|800w|1000w/i.test(lo)) return 'Fuente de poder';
     // Monitor (desktop)
-    if (/asus\s+\d+[\"\u201d]|asus\s+tuf\s+\d+|msi\s+\d+[\"\u201d]|gigabyte\s+\d+[\"\u201d]|lg\s+\d+[\"\u201d]|samsung\s+\d+[\"\u201d]/i.test(lo)) return 'Monitor';
-    if (/\d+[\"\u201d]\s*(ips|fhd|qhd|ssips|uhd|oled|wuxga|wqxga|wqhd)/i.test(lo)) return isLaptop ? 'Pantalla' : 'Monitor';
+    if (/asus\s+\d+[\"\u201d″]|asus\s+tuf\s+\d+|msi\s+\d+[\"\u201d″]|gigabyte\s+\d+[\"\u201d″]|lg\s+\d+[\"\u201d″]|samsung\s+\d+[\"\u201d″]/i.test(lo)) return 'Monitor';
+    if (/\d+[\"\u201d″]\s*(ips|fhd|hd|qhd|ssips|uhd|oled|wuxga|wqxga|wqhd|waxga|2k|3k|4k|t[aá]ctil|touch)/i.test(lo)) return isLaptop ? 'Pantalla' : 'Monitor';
     if (!isLaptop && /^(asus|msi|gigabyte|aoc|lg|viewsonic|samsung)\s+\d+/i.test(lo)) return 'Monitor';
-    // Laptop screen: e.g. "15,6\" FHD", "14\" FHD+", "16\" WUXGA"
-    if (/^\d+[,.]?\d*[\"\u201d]\s*(fhd|hd|qhd|oled|uhd|wuxga|wqxga|wqhd|2k|4k)/i.test(lo)) return 'Pantalla';
+    // Laptop screen: e.g. "15,6\" FHD", "14\" FHD+", "16\" WUXGA", "16\" WAXGA"
+    if (/^\d+[,.]?\d*\s*[\"\u201d″]\s*(fhd|hd|qhd|oled|uhd|wuxga|wqxga|wqhd|waxga|ips|2k|3k|4k|t[aá]ctil|touch)/i.test(lo)) return 'Pantalla';
+    if (isLaptop && /^1[1-8](?:[.,]\d+)?\s*[\"\u201d″]/i.test(lo)) return 'Pantalla';
     // GPU labels: integrated or discrete
-    if (/^(amd|intel|nvidia)\s+graphics/i.test(lo)) return 'Gráficos integrados';
-    if (/^ryz\s*\d|^ryzen\s*\d/i.test(lo)) return 'Procesador AMD Ryzen';
-    // "CORE ULTRA 9 275HX" y también "ULTRA 9 275HX" a secas — algunos
-    // portátiles (ej. ASUS ROG) traen el nombre comercial sin "Core".
-    if (/^core\s*i[0-9]|^core\s*ultra|^ultra\s*\d/i.test(lo)) return 'Procesador Intel';
-    if (/^(ddr4|ddr5)/i.test(lo)) return 'Memoria RAM';
-    if (/^nvme\s*\d+/i.test(lo)) return 'Almacenamiento NVMe';
-    if (/^ssd/i.test(lo)) return 'Almacenamiento';
+    if (/^(?:amd|intel|nvidia|radeon|iris)\s+(?:radeon\s+|iris\s+xe\s+|uhd\s+)?graphics/i.test(lo) || /^iris\s+xe\b|^radeon\s+\d+m\b/i.test(lo)) return 'Gráficos integrados';
+    if (/^(?:amd\s+)?(?:ryz(?:en)?\s*(?:ai\s*)?\d|athlon\b)/i.test(lo)) return 'Procesador AMD Ryzen';
+    // "CORE ULTRA 9 275HX", "CORE 5 120U", "ULTRA 9 275HX", "ULTRA 386H", "CELERON N4500"
+    if (/^(?:intel\s+)?(?:core\s*(?:ultra\s*)?i?[0-9]|ultra\s*\d|celeron\b|pentium\b|n\d{3,4}\b)/i.test(lo)) return 'Procesador Intel';
+    if (/^(?:snapdragon|apple\s+m[1-5])\b/i.test(lo)) return 'Procesador';
+    if (/^(ddr3|ddr4|ddr5|lpddr[45x]*)/i.test(lo)) return 'Memoria RAM';
+    if (/^(?:nvm[ae]*|nme|m\.?2)\b/i.test(lo) || /\b(?:nvm[ae]*|nme)\b/i.test(lo)) return 'Almacenamiento NVMe';
+    if (/^ssd\b|\bssd\b/i.test(lo)) return 'Almacenamiento SSD';
+    if (/^(?:hdd|disco\s+duro)\b|\b\d+\s*tb\s+hdd\b/i.test(lo)) return 'Almacenamiento';
     if (/^rtx[\-\s]/i.test(lo)) return 'Tarjeta de Video RTX';
     if (/^rx[\-\s]/i.test(lo)) return 'Tarjeta de Video RX';
     if (/^gtx[\-\s]/i.test(lo)) return 'Tarjeta de Video GTX';
     // GPU con la capacidad adelante: "6GB RTX-4050", "12 GIGAS RTX 5070"
     if (/\b(rtx|gtx)\s*[-\s]?\d/i.test(lo)) return 'Tarjeta de Video';
     if (/\b\d+\s*(gb|gigas?)\b.*\brx\s*[-\s]?\d/i.test(lo)) return 'Tarjeta de Video';
+    // Capacidad suelta de RAM cuando ya se descartaron GPU y SSD/NVMe ("16GB", "24GB", "32 GB")
+    var mCap = /^(\d{1,3})\s*gb?$/i.exec(lo);
+    if (mCap && Number(mCap[1]) >= 4 && Number(mCap[1]) <= 128) return 'Memoria RAM';
     if (/^(b550|b650|b840|b850|a520|a620|x670|z790|z890|h610)/i.test(lo)) return 'Motherboard';
     if (/wifi/i.test(lo) && /^(b550|b650|b840|b850|a520|a620)/i.test(lo)) return 'Motherboard';
     if (/^t\+m|^t\s*\+\s*m/i.test(lo)) return 'Teclado + Mouse';
     if (/^fan\s/i.test(lo)) return 'Disipador/Fan';
+    // Sistema operativo: Windows 11, W11H, FreeDOS, Linux, Ubuntu
+    if (/^(?:win(?:dows|d)?\s*1[01]\b|w1[01][hp]?\b|freedos\b|free\s*dos\b|linux\b|ubuntu\b|macos\b)/i.test(lo)) return 'Sistema operativo';
     // Laptop extras: morral, mouse, etc.
-    if (/morral|malet|mouse|funda|cargador/i.test(lo)) return 'Accesorio';
+    if (/morral|malet|mouse|funda|cargador|huella/i.test(lo)) return 'Accesorio';
     // Color/finish as last token: "GRIS", "NEGRO", "PLATEADO"
-    if (/^(gris|negro|plata|plateado|blanco|azul|rojo|silver|black|white)$/i.test(lo)) return 'Color';
+    if (/^(gris(\s+oscuro|\s+espacial)?|negro(\s+mate)?|plata|plateado|blanco|azul(\s+oscuro)?|rojo|silver|black|white)$/i.test(lo)) return 'Color';
     // Generic: if it has letters, treat as component
     if (/[a-z]{2,}/i.test(lo)) return '';
     return null;
@@ -676,6 +708,7 @@ function parseComboComponents(name, itemCat) {
 const COMBO_CHIP_LABELS = {
   'Procesador AMD Ryzen': 'PROCESADOR',
   'Procesador Intel': 'PROCESADOR',
+  'Procesador': 'PROCESADOR',
   'Memoria RAM': 'MEMORIA',
   'Almacenamiento NVMe': 'ALMACENAMIENTO',
   'Almacenamiento SSD': 'ALMACENAMIENTO',
@@ -705,6 +738,84 @@ function comboChipLabel(label) {
   if (label == null) return '';
   var s = COMBO_CHIP_LABELS[label];
   return s === undefined ? '' : s;
+}
+
+// Texto libre multilínea de una línea de cotización (alcance de un servicio propio).
+function limpiarDescripcionLinea(s) {
+  if (s == null) return '';
+  return String(s).replace(/\r\n?/g, '\n').split('\n').map(function (l) { return l.replace(/[ \t]+/g, ' ').trim(); }).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2000);
+}
+
+// Fila del detalle de un producto propio en la cotización que ve el cliente: va debajo
+// del nombre y respeta los saltos de línea (white-space: pre-line en td.detalletd).
+function filaDetalleCotizacion(it) {
+  if (!it || !it.descripcion) return '';
+  return '<tr class="qrow-detalle"><td colspan="2"></td><td colspan="4" class="detalletd">' + esc(it.descripcion) + '</td></tr>';
+}
+
+// Especificaciones de una linea ya armada (remision / recibo impreso): el nombre
+// de un preensamblado o portatil trae las specs separadas por "+". Devuelve
+// { titulo, specs:[{chip, value}] } o null si no es un equipo con specs.
+// Solo lee el nombre: no toca los datos guardados de la venta.
+function especificacionesDeLinea(nombre, categoria) {
+  var name = String(nombre == null ? '' : nombre);
+  if (!name) return null;
+  var cat = categoria || getCat(name);
+  if (!isEnsamblado({ name: name, _cat: cat })) return null;
+  var comps = parseComboComponents(name, cat);
+  if (!comps || comps.length < 2) return null;
+  var specs = [];
+  for (var i = 1; i < comps.length; i++) {
+    var v = String(comps[i].value == null ? '' : comps[i].value).trim();
+    if (!v) continue;
+    specs.push({ chip: comboChipLabel(comps[i].label), value: v });
+  }
+  if (!specs.length) return null;
+  return { titulo: String(comps[0].value || name).trim() || name, specs: specs };
+}
+
+// Specs que trae la lista de precios para un código: busca el SKU en las listas
+// dadas (arreglos de productos del catálogo {sku, name, _cat}) y lee las specs de
+// su nombre largo. Devuelve [{chip, value}] o null si no está o no trae specs.
+function specsDeCatalogo(sku, catalogos) {
+  var s = String(sku == null ? '' : sku).trim();
+  if (!s || !Array.isArray(catalogos)) return null;
+  for (var i = 0; i < catalogos.length; i++) {
+    var lista = catalogos[i];
+    if (!Array.isArray(lista)) continue;
+    for (var j = 0; j < lista.length; j++) {
+      var p = lista[j];
+      if (!p || String(p.sku) !== s) continue;
+      var r = especificacionesDeLinea(p.name, p._cat);
+      if (r) return r.specs;
+    }
+  }
+  return null;
+}
+
+// Specs de una línea de venta: si tiene desglose (editado a mano o tomado al vender),
+// ese manda (la lista vacía quiere decir "sin componentes"); si no, se leen del
+// nombre. Si el nombre es solo el código (ventas viejas desde el inventario) y se
+// pasan las listas de precios, se buscan por SKU allí — solo para dibujar, sin
+// tocar la venta.
+function especificacionesDeItem(it, catalogos) {
+  if (it && Array.isArray(it.desglose)) {
+    var specs = it.desglose.filter(function (x) { return x && x.value; });
+    return specs.length ? { titulo: String(it.nombre || '').trim(), specs: specs } : null;
+  }
+  var r = especificacionesDeLinea(it && it.nombre, it && it.categoria);
+  if (r || !catalogos) return r;
+  var cat = specsDeCatalogo(it && it.sku, catalogos);
+  return cat ? { titulo: String(it.nombre || '').trim() || String(it.sku), specs: cat } : null;
+}
+
+// Desglose que se guarda en una línea al registrar la venta, para que la remisión
+// no dependa de la lista de precios de mañana. undefined = no hace falta: la línea
+// ya trae desglose propio, o su nombre ya trae las specs (venta desde cotización).
+function desgloseParaVenta(it, catalogos) {
+  if (!it || Array.isArray(it.desglose)) return undefined;
+  if (especificacionesDeLinea(it.nombre, it.categoria)) return undefined;
+  return specsDeCatalogo(it.sku, catalogos) || undefined;
 }
 
 function isEnsamblado(item) {
@@ -858,8 +969,11 @@ function parseTSV(text) {
 
     var name = cols[colIdx.name] || '';
     var priceRaw = cols[colIdx.price] || '0';
-    // Soportar formatos: "1.500.000", "1500000", "1,500", "1500"
-    var price = parseFloat(priceRaw.replace(/\./g, '').replace(/,/g, '.'));
+    // Soportar formatos: "1.500.000", "1500000", "1,500", "1,500,000", "1500"
+    // Comas cada tres cifras = separador de miles; si no, coma decimal.
+    var price = /^\d{1,3}(,\d{3})+$/.test(priceRaw)
+      ? parseFloat(priceRaw.replace(/,/g, ''))
+      : parseFloat(priceRaw.replace(/\./g, '').replace(/,/g, '.'));
     if (!name || isNaN(price) || price < 0) continue;
 
     var sku = colIdx.sku !== undefined ? (cols[colIdx.sku] || String(r)) : String(r);

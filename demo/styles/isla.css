@@ -1,0 +1,86 @@
+/* ============================================================
+   ISLA DE LA COTIZACIÓN (PC) — ui/isla.js
+   ============================================================
+   Píldora negra abajo al centro de Cotizar: total + Historial, PDF y
+   Copiar imagen. Es el único acento negro de la vista; por eso "Añadir" y
+   "Nueva cotización" pasan a gris mientras se ve.
+   ============================================================ */
+.isla { display: none; }
+
+@media (min-width: 1025px) {
+  body.con-isla[data-vista="q"] .isla {
+    position: fixed; z-index: 60; left: var(--isla-x, 50%); bottom: 22px; translate: -50% 0;
+    display: flex; align-items: center; overflow: hidden; white-space: nowrap;
+    min-height: 52px; padding: 6px; border-radius: 999px;
+    background: var(--tinta, #141519); color: #fff;
+    box-shadow: 0 18px 40px -14px rgba(20, 16, 40, .5), 0 2px 6px rgba(20, 16, 40, .18);
+    transition: width 480ms var(--muelle-medio, cubic-bezier(.3, 1.18, .45, 1));
+  }
+  body.con-isla[data-vista="q"] .isla.golpe { animation: isla-golpe 420ms var(--muelle-corto, cubic-bezier(.34, 1.45, .64, 1)); }
+  @keyframes isla-golpe { 0% { scale: .96; } 100% { scale: 1; } }
+
+  .isla-cuerpo { display: flex; align-items: center; gap: 4px; }
+  .isla-total { display: flex; align-items: baseline; gap: 10px; padding: 0 14px 0 14px; }
+  .isla .tval {
+    font: 500 17px/1.2 var(--font, inherit); color: #fff; -webkit-text-fill-color: #fff;
+    background: none; -webkit-background-clip: border-box; background-clip: border-box;
+    letter-spacing: -.2px; font-variant-numeric: tabular-nums;
+  }
+  .isla .tcount { font-size: 12px; color: rgba(255, 255, 255, .55); }
+  .isla-acciones { display: flex; align-items: center; gap: 2px; }
+
+  .isla .pv-btn {
+    display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; margin: 0;
+    border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, .86);
+    font: 500 13px/1 var(--font, inherit); box-shadow: none; cursor: pointer;
+    transition: background 150ms ease-out, scale 120ms ease-out;
+  }
+  .isla .pv-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+  .isla .pv-btn:active { scale: .97; }
+  .isla .pv-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .isla .pv-btn .ico svg { width: 16px; height: 16px; stroke: currentColor; }
+  .isla .hbadge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: rgba(255, 255, 255, .14); color: #fff; font: 500 11px/18px var(--font, inherit); text-align: center; }
+  .isla .hfollow-badge { background: var(--durazno-g, #FCE3CC); color: var(--durazno-gt, #6E4516); }
+  .isla #btnCopy { background: #fff; color: var(--tinta, #141519); margin-left: 4px; padding: 0 18px; }
+  .isla #btnCopy:hover { background: #ECEDF2; }
+
+  /* Vacía: solo Historial */
+  .isla.vacia .isla-total,
+  .isla.vacia .pv-btn[onclick*="print"],
+  .isla.vacia #btnCopy { display: none; }
+
+  /* Aviso al añadir: reemplaza el contenido por un momento */
+  .isla-aviso { display: none; align-items: center; gap: 10px; padding: 0 18px 0 6px; font: 500 13.5px/1 var(--font, inherit); }
+  .isla.avisando .isla-cuerpo { display: none; }
+  .isla.avisando .isla-aviso { display: flex; }
+  .isla-ok { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--menta-g, #CFEEDD); color: var(--menta-gt, #1F5A3C); }
+  .isla-ok svg { width: 18px; height: 18px; }
+
+  /* La isla es el acento: lo demás de la vista baja a gris */
+  body.con-isla[data-vista="q"] .barra-nueva { background: var(--hundido, #F2F3F6); color: var(--tinta, #141519); box-shadow: none; }
+  body.con-isla[data-vista="q"] .barra-nueva:hover { background: #E7E8EE; }
+  body.con-isla .btn-add { background: var(--hundido, #F2F3F6); color: var(--tinta, #141519); box-shadow: none; }
+  body.con-isla .btn-add:hover { background: #E7E8EE; box-shadow: none; }
+  body.con-isla .btn-add.added { background: var(--menta-g); color: var(--menta-gt); }
+  body.con-isla #panel-c .ctoolbar .imp-toolbar-btn { background: var(--hundido, #F2F3F6); color: var(--tinta, #141519); box-shadow: none; }
+  body.con-isla #panel-c .ctoolbar .imp-toolbar-btn:hover { background: #E7E8EE; }
+  /* tema-gusto.css lo pinta con !important: hace falta igualarlo */
+  body.con-isla #panel-q .btn-add-prod { background: var(--hundido, #F2F3F6) !important; color: var(--tinta, #141519) !important; box-shadow: none; }
+  body.con-isla #panel-q .btn-add-prod:hover { background: #E7E8EE !important; }
+
+  /* El total ya no vive en la columna izquierda */
+  body.con-isla .total-bar > .isla-vaciado { display: none; }
+
+  /* Espacio para que la isla no tape lo último de la lista */
+  body.con-isla #panel-c .clist,
+  body.con-isla #panel-q { padding-bottom: 96px; }
+
+  /* Avisos y deshacer salen por encima de la isla */
+  body.con-isla[data-vista="q"] .toast { bottom: 88px; }
+  body.con-isla[data-vista="q"] .deshacer { bottom: 88px; }
+}
+
+@media (min-width: 1025px) and (prefers-reduced-motion: reduce) {
+  body.con-isla[data-vista="q"] .isla { transition: none; }
+  body.con-isla[data-vista="q"] .isla.golpe { animation: none; }
+}

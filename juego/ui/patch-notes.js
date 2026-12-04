@@ -127,16 +127,24 @@
   function updateDot() { setDot(isNew(_diffs.store) || isNew(_diffs.lago)); }
 
   // ── Cargar el diff de una lista ────────────────────────────
-  function loadOne(listK) {
-    return fetch('data/' + listK + '/catalog_diff.json?t=' + Date.now(), { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
+  // La primera carga comparte la descarga con ui/oferta-ui.js
+  // (infrastructure/catalog-diff.js); las siguientes (cambio de lista) piden
+  // la versión del servidor, como antes.
+  var _yaCargo = false;
+  function loadOne(listK, fresco) {
+    var p = window.CatalogDiff
+      ? window.CatalogDiff.leer(listK, { fresco: fresco })
+      : fetch('data/' + listK + '/catalog_diff.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; });
+    return p
       .then(function (d) { _diffs[listK] = d; return d; })
       .catch(function () { _diffs[listK] = null; return null; });
   }
 
   // ── Cargar ambas listas → render + banner de las que sean nuevas ──
   function loadAll() {
-    return Promise.all(LISTS.map(loadOne)).then(function () {
+    var fresco = _yaCargo;
+    _yaCargo = true;
+    return Promise.all(LISTS.map(function (k) { return loadOne(k, fresco); })).then(function () {
       render();
       updateDot();
       var pend = pickBannerCandidates();

@@ -75,13 +75,13 @@
     var rows = '';
     if (fu) {
       rows += '<button class="brief-row" onclick="_dismissBrief();openHistSeguimiento()">' +
-        _ico('chat') + '<span><b>' + fu + (fu === 1 ? ' cotización espera' : ' cotizaciones esperan') + '</b> tu seguimiento</span>' +
-        '<span class="brief-go">Ver &rarr;</span></button>';
+        '<span><b>' + fu + (fu === 1 ? ' cotización espera' : ' cotizaciones esperan') + '</b> tu seguimiento</span>' +
+        '<span class="brief-go">Ver</span></button>';
     }
     if (rec) {
       rows += '<button class="brief-row" onclick="_dismissBrief();switchTab(\'rem\')">' +
-        _ico('box') + '<span><b>' + rec + (rec === 1 ? ' recogida activa' : ' recogidas activas') + '</b> en tu tablero</span>' +
-        '<span class="brief-go">Ver &rarr;</span></button>';
+        '<span><b>' + rec + (rec === 1 ? ' recogida activa' : ' recogidas activas') + '</b> en tu tablero</span>' +
+        '<span class="brief-go">Ver</span></button>';
     }
     if (catLine) {
       rows += '<div class="brief-row brief-row-info">' + _ico('tag') + '<span>' + catLine + '</span></div>';

@@ -105,10 +105,10 @@
         '<div class="tv-inv-prod"><b>' + esc(p.nombre) + '</b><small>' + esc(p.sku) + ' · ' + esc(p.categoria) + (p.propio ? ' · propio' : '') + '</small></div>' +
         '<span class="tv-inv-precio">' + fmt(p.precio) + '</span>' +
         '<span class="tv-inv-n"><span class="' + est + '">' + (p.noInventariable ? 'Servicio' : n) + '</span></span>' +
-        (p.noInventariable ? '<span></span>' : '<div class="tv-inv-acc">' +
+        (p.noInventariable ? (p.propio ? '<div class="tv-inv-acc"><button type="button" class="tv-btn tv-btn-suave tv-btn-chico" data-acc="editar-producto">Editar</button></div>' : '<span></span>') : '<div class="tv-inv-acc">' +
           '<button type="button" class="tv-btn tv-btn-suave tv-btn-chico" data-acc="abrir" data-modo="entrada">Entrada</button>' +
           '<button type="button" class="tv-btn tv-btn-suave tv-btn-chico" data-acc="abrir" data-modo="conteo">Contar</button>' +
-          '<button type="button" class="tv-btn tv-btn-suave tv-btn-chico" data-acc="abrir" data-modo="historial">Historial</button></div>') +
+          '<button type="button" class="tv-btn tv-btn-suave tv-btn-chico" data-acc="abrir" data-modo="historial">Historial</button>' + (p.propio ? '<button type="button" class="tv-btn tv-btn-suave tv-btn-chico" data-acc="editar-producto">Editar</button>' : '') + '</div>') +
         (abiertoAqui ? '<div class="tv-inv-panel" id="invPanel">' + panelFila(p, n) + '</div>' : '') +
       '</li>';
     }).join('') + (l.length > mostrar ? '<li class="tv-mas-fila"><button type="button" class="tv-btn tv-btn-suave" data-acc="mas">Mostrar ' + Math.min(LIMITE, l.length - mostrar) + ' más de ' + (l.length - mostrar) + '</button></li>' : '');
@@ -162,9 +162,11 @@
       '<section><h4>Copia de seguridad</h4>' +
         '<p class="tv-mini">Mientras no haya servidor, los datos viven en este computador. Descarga una copia al cerrar cada día y guárdala fuera del equipo (correo, Drive o USB).</p>' +
         '<p class="tv-mini" id="invAlmac">Revisando el almacenamiento…</p>' +
-        '<div class="tv-acciones"><button type="button" class="tv-btn tv-btn-tinta" data-acc="exportar">Descargar copia</button>' +
+        '<p class="tv-mini" id="invUltimaCopia">' + textoUltimaCopia() + '</p>' +
+        '<div class="tv-acciones"><button type="button" class="tv-btn tv-btn-tinta" data-acc="excel">Descargar en Excel</button>' +
+        '<button type="button" class="tv-btn tv-btn-suave" data-acc="exportar">Descargar copia técnica</button>' +
         '<label class="tv-btn tv-btn-suave">Restaurar copia<input type="file" id="invImportar" accept="application/json,.json" hidden></label></div>' +
-        '<small class="tv-ayuda">Restaurar solo agrega o actualiza: nunca borra lo que ya hay en este equipo.</small>' +
+        '<small class="tv-ayuda">El Excel es para leer y ordenar: clientes, ventas, pagos e inventario. La copia técnica (.json) es la que sirve para restaurar. Restaurar solo agrega o actualiza: nunca borra lo que ya hay en este equipo.</small>' +
       '</section>' +
       '<button type="button" class="tv-x" data-acc="cerrar-ajustes" aria-label="Cerrar">×</button></div>';
     db.estadoAlmacenamiento().then(function (s) {
@@ -175,17 +177,55 @@
     document.getElementById('invImportar').addEventListener('change', importar);
   }
 
+  // Cuándo se bajó la última copia (en este navegador). El aviso de la barra
+  // (ui/respaldo-estado.js) y esta pantalla lo leen.
+  var LS_COPIA = 'pc_ultima_copia';
+  function anotarCopia() { try { localStorage.setItem(LS_COPIA, String(Date.now())); } catch (e) {} var p = document.getElementById('invUltimaCopia'); if (p) p.textContent = textoUltimaCopia(); document.dispatchEvent(new CustomEvent('sl:copia')); }
+  function textoUltimaCopia() {
+    var t = 0; try { t = Number(localStorage.getItem(LS_COPIA)) || 0; } catch (e) {}
+    if (!t) return 'Todavía no has descargado ninguna copia en este equipo.';
+    var d = Math.floor((Date.now() - t) / 86400000);
+    return 'Última copia descargada: ' + (d <= 0 ? 'hoy' : d === 1 ? 'ayer' : 'hace ' + d + ' días') + '.';
+  }
+
+  function descargar(blob, nombre) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nombre;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+
   function exportar() {
     db.exportar().then(function (copia) {
-      var blob = new Blob([JSON.stringify(copia)], { type: 'application/json' });
-      var a = document.createElement('a');
       var d = new Date();
-      a.href = URL.createObjectURL(blob);
-      a.download = 'tienda-' + (db.config().caja || 'caja') + '-' + d.toISOString().slice(0, 10) + '.json';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      descargar(new Blob([JSON.stringify(copia)], { type: 'application/json' }), 'tienda-' + (db.config().caja || 'caja') + '-' + d.toISOString().slice(0, 10) + '.json');
+      anotarCopia();
       toast('Copia descargada: ' + copia.datos.ventas.length + ' ventas, ' + copia.datos.clientes.length + ' clientes', 'success');
     }, function (e) { toast('No se pudo crear la copia: ' + e.message, 'error'); });
+  }
+
+  // Excel legible: una hoja por tema (domain/exportar-tienda.js). SheetJS se baja
+  // solo al usarlo (infrastructure/carga-diferida.js).
+  function exportarExcel() {
+    if (!window.ExportarTienda || !window.CargaDiferida) { toast('El exportador no está disponible.', 'error'); return; }
+    toast('Preparando el Excel…', 'info');
+    Promise.all([db.exportar(), window.CargaDiferida.modulo('xlsx')]).then(function (r) {
+      var copia = r[0];
+      var libro = window.XLSX.utils.book_new();
+      window.ExportarTienda.hojas(copia).forEach(function (h) {
+        var hoja = window.XLSX.utils.aoa_to_sheet([h.columnas].concat(h.filas));
+        hoja['!cols'] = h.anchos.map(function (w) { return { wch: w }; });
+        if (h.filas.length) hoja['!autofilter'] = { ref: window.XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: h.filas.length, c: h.columnas.length - 1 } }) };
+        window.XLSX.utils.book_append_sheet(libro, hoja, h.nombre.slice(0, 31));
+      });
+      var bytes = window.XLSX.write(libro, { bookType: 'xlsx', type: 'array' });
+      var d = new Date();
+      descargar(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'tienda-' + (db.config().caja || 'caja') + '-' + d.toISOString().slice(0, 10) + '.xlsx');
+      anotarCopia();
+      var n = window.ExportarTienda.resumen(copia);
+      toast('Excel descargado: ' + n.ventas + ' ventas y ' + n.clientes + ' clientes', 'success');
+    }).catch(function (e) { toast('No se pudo crear el Excel: ' + ((e && e.message) || 'intenta de nuevo'), 'error'); });
   }
 
   function importar(e) {
@@ -202,19 +242,27 @@
     r.readAsText(f);
   }
 
-  function pintarProductoNuevo() {
+  // sku vacío = producto nuevo; con sku = edición de un producto propio ya guardado
+  // (precargado; el código no cambia porque es la llave del registro).
+  var editando = '';
+  function pintarProductoNuevo(sku) {
     var el = document.getElementById('invExtra');
+    var p = sku ? (db.productos()[sku] || null) : null;
+    editando = p ? p.sku : '';
+    p = p || { sku: '', nombre: '', precio: '', iva: true, noInventariable: false, descripcion: '' };
     el.hidden = false;
-    el.innerHTML = '<form class="tv-ajustes tv-ajustes-una" data-form="producto"><section><h4>Producto propio</h4>' +
+    el.innerHTML = '<form class="tv-ajustes tv-ajustes-una" data-form="producto"><section><h4>' + (editando ? 'Editar producto propio' : 'Producto propio') + '</h4>' +
       '<p class="tv-mini">Para lo que no viene en la lista del proveedor: servicios, usados, accesorios propios. Si el código existe en el catálogo, este lo reemplaza en la venta.</p>' +
-      '<div class="tv-grid3"><div class="tv-f"><label for="invPSku">Código</label><input id="invPSku" autocomplete="off" placeholder="Ej: SERV-01"></div>' +
-      '<div class="tv-f tv-f-ancho"><label for="invPNombre">Nombre</label><input id="invPNombre" autocomplete="off" placeholder="Ej: Instalación de Windows"></div>' +
-      '<div class="tv-f"><label for="invPPrecio">Precio de venta (IVA incluido)</label><input id="invPPrecio" inputmode="numeric" autocomplete="off" placeholder="$ 0"></div></div>' +
-      '<label class="tv-check"><input type="checkbox" id="invPIva" checked><span>Lleva IVA del 19 %</span></label>' +
-      '<label class="tv-check"><input type="checkbox" id="invPServ"><span>Es un servicio (no lleva existencias)</span></label>' +
-      '<div class="tv-acciones"><button type="submit" class="tv-btn tv-btn-tinta" data-acc="guardar-producto">Guardar producto</button><button type="button" class="tv-link" data-acc="cerrar-ajustes">Cancelar</button></div>' +
+      '<div class="tv-grid3"><div class="tv-f"><label for="invPSku">Código</label><input id="invPSku" autocomplete="off" placeholder="Ej: SERV-01" value="' + esc(p.sku) + '"' + (editando ? ' readonly' : '') + '></div>' +
+      '<div class="tv-f tv-f-ancho"><label for="invPNombre">Nombre</label><input id="invPNombre" autocomplete="off" placeholder="Ej: Instalación de Windows" value="' + esc(p.nombre) + '"></div>' +
+      '<div class="tv-f"><label for="invPPrecio">Precio de venta (IVA incluido)</label><input id="invPPrecio" inputmode="numeric" autocomplete="off" placeholder="$ 0" value="' + (p.precio === '' ? '' : Number(p.precio).toLocaleString('es-CO')) + '"></div></div>' +
+      '<div class="tv-f"><label for="invPDesc">Descripción</label><textarea id="invPDesc" maxlength="2000" rows="5" placeholder="Opcional. Escribe el alcance con tus palabras; cada salto de línea se respeta en la cotización.">' + esc(p.descripcion || '') + '</textarea></div>' +
+      '<label class="tv-check"><input type="checkbox" id="invPIva"' + (p.iva !== false ? ' checked' : '') + '><span>Lleva IVA del 19 %</span></label>' +
+      '<label class="tv-check"><input type="checkbox" id="invPServ"' + (p.noInventariable ? ' checked' : '') + '><span>Es un servicio (no lleva existencias)</span></label>' +
+      '<div class="tv-acciones"><button type="submit" class="tv-btn tv-btn-tinta" data-acc="guardar-producto">' + (editando ? 'Guardar cambios' : 'Guardar producto') + '</button><button type="button" class="tv-link" data-acc="cerrar-ajustes">Cancelar</button></div>' +
       '</section></form>';
-    setTimeout(function () { var x = document.getElementById('invPSku'); if (x) x.focus(); }, 20);
+    setTimeout(function () { var x = document.getElementById(editando ? 'invPNombre' : 'invPSku'); if (x) x.focus(); }, 20);
+    if (editando) el.scrollIntoView({ block: 'nearest' });
   }
 
   // ── Eventos ────────────────────────────────────────
@@ -231,16 +279,18 @@
     else if (acc === 'mas') { mostrar += LIMITE; pintarTabla(); }
     else if (acc === 'ajustes') pintarAjustes();
     else if (acc === 'producto-nuevo') pintarProductoNuevo();
+    else if (acc === 'editar-producto') pintarProductoNuevo(sku);
     else if (acc === 'cerrar-ajustes') { var x = document.getElementById('invExtra'); x.hidden = true; x.innerHTML = ''; }
     else if (acc === 'exportar') exportar();
+    else if (acc === 'excel') exportarExcel();
     else if (acc === 'proteger') db.pedirPersistencia().then(function (ok) { toast(ok ? 'Datos protegidos en este navegador' : 'El navegador no lo permitió. Descarga copias con frecuencia.', ok ? 'success' : 'warn'); pintarAjustes(); });
     else if (acc === 'guardar-ajustes') {
       var caja = (document.getElementById('invCaja').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
       db.guardarConfig({ caja: caja, sede: T.limpiarEspacios(document.getElementById('invSede').value), permitirSinExistencias: document.getElementById('invSinExist').checked })
         .then(function () { toast('Configuración guardada', 'success'); pintarAjustes(); }, function (er) { toast(er.message, 'error'); });
     } else if (acc === 'guardar-producto') {
-      db.guardarProducto({ sku: document.getElementById('invPSku').value, nombre: document.getElementById('invPNombre').value, precio: Number(String(document.getElementById('invPPrecio').value).replace(/\D/g, '')), iva: document.getElementById('invPIva').checked, noInventariable: document.getElementById('invPServ').checked })
-        .then(function (p) { toast('Producto ' + p.sku + ' guardado', 'success'); var x = document.getElementById('invExtra'); x.hidden = true; x.innerHTML = ''; }, function (er) { toast(er.message, 'error'); });
+      db.guardarProducto({ sku: document.getElementById('invPSku').value, nombre: document.getElementById('invPNombre').value, precio: Number(String(document.getElementById('invPPrecio').value).replace(/\D/g, '')), iva: document.getElementById('invPIva').checked, noInventariable: document.getElementById('invPServ').checked, descripcion: document.getElementById('invPDesc').value, categoria: editando ? (db.productos()[editando] || {}).categoria : undefined })
+        .then(function (p) { toast('Producto ' + p.sku + (editando ? ' actualizado' : ' guardado'), 'success'); editando = ''; var x = document.getElementById('invExtra'); x.hidden = true; x.innerHTML = ''; }, function (er) { toast(er.message, 'error'); });
     }
   }
 

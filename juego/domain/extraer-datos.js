@@ -40,7 +40,7 @@
     ['documento', 'n[uú]mero\\s+de\\s+(?:c[eé]dula|documento|identificaci[oó]n)|c[eé]dula\\s+de\\s+extranjer[ií]a|c[eé]dula(?:\\s+de\\s+ciudadan[ií]a)?|c\\.\\s?c\\.?|cc|documento(?:\\s+de\\s+identidad)?|identificaci[oó]n|nit|c\\.\\s?e\\.?|pasaporte|ppt|t\\.\\s?i\\.?'],
     ['telefono', 'tel[eé]fono|tel\\.?|celular|cel\\.?|celu|whatsapp|wpp|m[oó]vil|n[uú]mero\\s+de\\s+contacto|contacto'],
     ['ciudad', 'ciudad|municipio'],
-    ['nombre', 'nombre(?:s)?(?:\\s+(?:completo|y\\s+apellidos?))?|raz[oó]n\\s+social|a\\s+nombre\\s+de|cliente']
+    ['nombre', '(?:mi\\s+)?nombre(?:s)?(?:\\s+(?:completo|y\\s+apellidos?))?(?:\\s+es)?|me\\s+llamo|raz[oó]n\\s+social|a\\s+nombre\\s+de|cliente']
   ];
   var RE_ETIQUETA_INICIO = new RegExp('^\\s*(' + ETIQUETAS.map(function (e) { return '(' + e[1] + ')'; }).join('|') + ')(?=[\\s:=.\\-–]|$)\\s*(?:[:=\\-–]\\s*|\\s+)?', 'i');
   // Dentro de una línea, una etiqueta nueva solo cuenta si viene con ":" o
@@ -48,17 +48,22 @@
   var RE_ETIQUETA_DENTRO = new RegExp('[,;|•]\\s*(?=(?:' + ETIQUETAS.map(function (e) { return e[1]; }).join('|') + ')\\s*[:=])', 'gi');
 
   var RE_CORREO = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/;
-  var RE_CALLE = /\b(?:calle|cl|cll|carrera|cra|kra|kr|cr|crr|avenida|av|ak|ac|diagonal|dg|diag|transversal|tv|tr|trans|autopista|manzana|mz|circular|km|kil[oó]metro|vereda|v[ií]a)\b\.?/i;
+  var RE_CALLE = /(?:^|[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ])(?:(?:calle|carrera|avenida|diagonal|transversal|autopista|manzana|circular|kil[oó]metro|vereda)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])|(?:cl|cll|cra|kra|kr|cr|crr|av|ak|ac|dg|diag|tv|tr|trans|mz|km|v[ií]a)\.?\s+\d)/i;
   var RE_NUMERO_CASA = /\d+\s*[a-z]?\s*(?:bis\s*)?(?:#|n[oº°]\.?|nro\.?|num\.?)\s*\d+/i;
-  var RE_SEGUIDO_DIR = /^(?:apto|apartamento|apt|torre|t\.|casa|interior|int|piso|oficina|of|barrio|br|conjunto|edificio|ed|bloque|bl|manzana|mz|etapa|local|lote|sector|urbanizaci[oó]n|urb|unidad|sur|norte|este|oeste)\b/i;
+  var RE_SEGUIDO_DIR = /^(?:apto|apartamento|apt|torre|t\.|casa|interior|int|piso|oficina|of|barrio|br|conjunto|edificio|ed|bloque|bl|manzana|mz|etapa|local|lote|sector|urbanizaci[oó]n|urb|unidad|sur|norte|este|oeste)(?![A-Za-zÁÉÍÓÚÜÑáéíóúüñ])/i;
   var RE_NIT = /(\d[\d.\s]{6,12}\d)\s*-\s*(\d)\b/;
   var RE_NUMERO = /\d[\d.\s]{3,14}\d|\d{5,}/;
+  var RE_PRECIO = /\$\s*\d[\d.,']*|\b\d{1,3}(?:\.\d{3})+\s*(?:cop|pesos)\b|\b\d+(?:[.,]\d+)?\s*(?:millones|millon|millón|palos|palo|mil)\b/gi;
 
   var NO_NOMBRE = ['hola', 'buenas', 'buenos', 'buen', 'dia', 'día', 'días', 'dias', 'tardes', 'tarde', 'noches', 'noche', 'gracias',
     'claro', 'listo', 'ok', 'okay', 'perfecto', 'aqui', 'aquí', 'van', 'son', 'mis', 'datos', 'envio', 'envío', 'factura', 'correo',
     'pago', 'cotizacion', 'cotización', 'precio', 'vale', 'dale', 'bueno', 'saludos', 'atento', 'atenta', 'favor', 'quedo',
     'pendiente', 'muchas', 'mil', 'señor', 'señora', 'sr', 'sra', 'don', 'doña', 'ya', 'te', 'le', 'envío', 'mando', 'paso',
-    'transferencia', 'nequi', 'daviplata', 'efectivo', 'apto', 'barrio', 'torre', 'casa', 'conjunto', 'edificio'];
+    'transferencia', 'nequi', 'daviplata', 'efectivo', 'apto', 'barrio', 'torre', 'casa', 'conjunto', 'edificio',
+    'camara', 'cámara', 'audifonos', 'audífonos', 'microfono', 'micrófono', 'diadema', 'teclado', 'mouse', 'monitor', 'pantalla',
+    'portatil', 'portátil', 'laptop', 'procesador', 'ryzen', 'intel', 'geforce', 'radeon', 'board', 'placa', 'memoria', 'fuente',
+    'caja', 'chasis', 'disipador', 'refrigeracion', 'refrigeración', 'disco', 'solido', 'sólido', 'tarjeta', 'video', 'grafica',
+    'gráfica', 'gamer', 'gaming', 'streaming', 'setup', 'opcion', 'opción', 'ajustada', 'equilibrada', 'potente', 'interesan', 'interesa'];
   var CONECTORES = ['de', 'del', 'la', 'las', 'los', 'y', 'san', 'van', 'von', 'da', 'do'];
 
   // ── Utilidades ───────────────────────────────────────────
@@ -144,6 +149,9 @@
   function trozos(texto) {
     var out = [];
     String(texto || '').replace(/\r/g, '').split(/\n+/).forEach(function (linea) {
+      // Formato de WhatsApp: *negrilla*, ~tachado~ y _cursiva_ ("*Nombre:* Juan"
+      // dejaba "* Juan"). El guion bajo dentro de una palabra (correos) se queda.
+      linea = linea.replace(/[*~]+/g, '').replace(/(^|\s)_+|_+(?=\s|$|:)/g, '$1');
       linea = linea.replace(/^[\s•*\-–·>]+/, '').trim();
       if (!linea) return;
       linea.replace(RE_ETIQUETA_DENTRO, '\u0001').split('\u0001').forEach(function (p) {
@@ -235,14 +243,16 @@
       }
       if (esSoloCiudad(s)) { ciudad = ciudad || s; return; }
 
-      var nit = RE_NIT.exec(s);
-      if (nit && !r.documento) { r.tipoDoc = 'NIT'; poner('documento', nit[1].replace(/\D/g, ''), 'patron'); s = sinPuntaFinal(s.replace(nit[0], '')); }
+      var sinPrecios = s.replace(RE_PRECIO, ' ');
+      var nit = RE_NIT.exec(sinPrecios);
+      if (nit && !r.documento) { r.tipoDoc = 'NIT'; poner('documento', nit[1].replace(/\D/g, ''), 'patron'); s = sinPuntaFinal(s.replace(nit[0], '')); sinPrecios = sinPrecios.replace(nit[0], ''); }
 
-      var num = RE_NUMERO.exec(s);
+      var num = RE_NUMERO.exec(sinPrecios);
       if (num) {
         var dig = num[0].replace(/\D/g, '');
+        var esPresupuesto = /0{4,}$/.test(dig) || /\b(presupuesto|cotizar|cotizaci[oó]n|pc|computador|port[aá]til|gamer|rtx|ryzen|core|vale|cuesta|precio|hasta|tope)\b/i.test(s);
         if (pareceTelefono(dig)) poner('telefono', dig.replace(/^57/, ''), 'patron');
-        else if (dig.length >= 5 && dig.length <= 11 && !r.documento) poner('documento', dig, 'patron');
+        else if (!esPresupuesto && dig.length >= 6 && dig.length <= 11 && !r.documento) poner('documento', dig, 'patron');
         s = sinPuntaFinal(s.replace(num[0], ''));
       }
       if (s && !r.nombre && pareceNombre(s)) poner('nombre', nombrePropio(s), 'patron');
@@ -297,5 +307,20 @@
     return '';
   }
 
-  root.ExtraerDatos = { cliente: cliente, pareceDatos: pareceDatos, medioPago: medioPago };
+  // "Bogotá Calle 84 #22-36" o "Calle 84 #22-36, Bogotá" -> { direccion: 'Calle 84 #22-36', ciudad: 'Bogotá' }
+  // Para formularios con la ciudad en su propio campo (ui/vender.js).
+  function separarCiudad(direccion) {
+    var d = String(direccion || '').trim();
+    var c = ciudadEn(d);
+    if (!c) return { direccion: d, ciudad: '' };
+    var re = new RegExp('(^|[\\s,.-])' + minus(c).replace(/ /g, '\\s+') + '(\\s*d\\.?\\s?c\\.?)?(?=[\\s,.]|$)', 'i');
+    var sinTildes = minus(d);
+    var m = re.exec(sinTildes);
+    var resto = d;
+    if (m) resto = (d.slice(0, m.index) + d.slice(m.index + m[0].length)).replace(/^[\s,.-]+|[\s,.-]+$/g, '').replace(/\s*,\s*,\s*/g, ', ').replace(/\s{2,}/g, ' ');
+    return { direccion: resto, ciudad: ciudadBonita(c) };
+  }
+
+  root.ExtraerDatos = { cliente: cliente, pareceDatos: pareceDatos, medioPago: medioPago, separarCiudad: separarCiudad,
+    ciudades: function () { var vistas = {}; return CIUDADES.map(ciudadBonita).filter(function (c) { if (vistas[c]) return false; vistas[c] = 1; return true; }); } };
 })(typeof window !== 'undefined' ? window : globalThis);

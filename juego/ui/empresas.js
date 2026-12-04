@@ -228,7 +228,7 @@
     var cat = it._cat || getCat(it.name);
     var specs = '';
     var displayName = it.name;
-    if (it._showComponents && typeof isEnsamblado === 'function' && isEnsamblado(it)) {
+    if (it._showComponents !== false && typeof isEnsamblado === 'function' && isEnsamblado(it)) {
       var comps = parseComboComponents(it.name, it._cat);
       if (comps && comps.length > 1) {
         displayName = (it._comboEdits && it._comboEdits[0] !== undefined ? it._comboEdits[0] : comps[0].value) || it.name;
@@ -236,6 +236,7 @@
       }
     }
     var excl = (showIva && it.iva === false) ? '<span class="emp-excl">Excluido de IVA</span>' : '';
+    var detalle = it.descripcion ? '<div class="emp-it-detalle">' + esc(it.descripcion) + '</div>' : '';
     var nota = it.note ? '<div class="emp-it-nota">' + esc(it.note) + '</div>' : '';
     var acciones = (idx != null)
       ? '<td class="no-print emp-it-actions">'
@@ -247,7 +248,7 @@
       + acciones
       + '<td class="emp-it-n">' + n + '</td>'
       + '<td class="emp-it-sku">' + esc(it.sku) + '</td>'
-      + '<td><div class="emp-it-desc">' + esc(displayName) + '</div>' + specs + nota
+      + '<td><div class="emp-it-desc">' + esc(displayName) + '</div>' + specs + detalle + nota
       + '<span class="emp-it-cat">' + esc(cat) + '</span>' + excl + '</td>'
       + '<td class="c emp-it-qty">' + it.qty + '</td>'
       + '<td class="r emp-it-vu">' + fmtCOP(unitD) + '</td>'

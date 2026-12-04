@@ -1,0 +1,30 @@
+/* Catálogo dentro de Cotizar (ui/cotizar-catalogo.js): selector en la barra de arriba */
+.cot-modo {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: #fff;
+  border: 1px solid var(--gray-200);
+  border-radius: 999px;
+}
+body.con-riel[data-vista="q"][data-cot] .cot-modo { display: inline-flex; }
+.cot-modo button {
+  border: 0;
+  background: transparent;
+  color: var(--gray-500);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 14px;
+  min-height: 28px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.cot-modo button:hover { color: var(--gray-900); }
+.cot-modo button.on { background: var(--gray-900); color: #fff; }
+.cot-modo button:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+
+/* En PC la tuerca de la barra superior ya abre la configuración: sin la repetida */
+body.con-riel .pv-top .gear-btn { display: none; }

@@ -1,0 +1,135 @@
+/* ═══════════════════════════════════════════════════
+   PRIMEROS PASOS — las carpetas de tu asistente (ui/primeros-pasos.js)
+   Registro sereno: lienzo gris, tarjetas sin borde, una pieza de arte oscura
+   (el asistente) y un solo botón negro (la próxima carpeta). Los pasteles
+   dicen el estado: gris falta, durazno vieja, menta al día.
+═══════════════════════════════════════════════════ */
+
+.pp {
+  --pp-gap: 16px;
+  --pp-radio-panel: 28px;
+  --pp-radio-tarjeta: 20px;
+  --pp-arte: #17151F;
+  padding: 24px;
+  background: var(--lienzo, #ECEDF2);
+  overflow-y: auto;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.pp-caja { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--pp-gap); max-width: 1180px; margin: 0 auto; align-items: start; }
+
+/* ── El asistente: la pieza de arte ───────────────── */
+.pp-arte {
+  position: sticky; top: 0;
+  display: flex; flex-direction: column; gap: 20px;
+  padding: 28px; border-radius: var(--pp-radio-panel); color: #fff; overflow: hidden; isolation: isolate;
+  background:
+    radial-gradient(120% 90% at 100% 0%, rgba(143, 110, 255, .55), transparent 55%),
+    radial-gradient(90% 80% at 0% 110%, rgba(232, 100, 31, .40), transparent 60%),
+    radial-gradient(60% 60% at 70% 120%, rgba(143, 193, 245, .35), transparent 70%),
+    var(--pp-arte);
+}
+.pp-quien { display: flex; align-items: center; gap: 14px; }
+.pp-quien b { display: block; font: 650 16px var(--font); letter-spacing: -.01em; }
+.pp-quien small { display: block; margin-top: 2px; font-size: 12.5px; color: rgba(255, 255, 255, .62); }
+.pp-frase { margin: 0; font: 600 22px/1.3 var(--font); letter-spacing: -.02em; color: #fff; text-wrap: pretty; }
+
+.pp-progreso { display: grid; gap: 8px; }
+.pp-prog-txt { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; color: rgba(255, 255, 255, .62); }
+.pp-prog-txt b { font-weight: 600; color: #fff; }
+.pp-barra { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .14); overflow: hidden; }
+.pp-barra i {
+  display: block; height: 100%; width: 100%; border-radius: inherit; background: #fff;
+  transform: scaleX(var(--pp-avance, 0)); transform-origin: left center;
+  transition: transform 480ms var(--muelle-medio, cubic-bezier(.3, 1.18, .45, 1));
+}
+.pp-sabe { display: grid; gap: 8px; margin: 0; padding: 16px 0 0; list-style: none; border-top: 1px solid rgba(255, 255, 255, .12); }
+.pp-sabe li { position: relative; padding-left: 22px; font-size: 13.5px; color: rgba(255, 255, 255, .86); }
+.pp-sabe li::before { content: ""; position: absolute; left: 0; top: .45em; width: 10px; height: 6px; border-left: 2px solid var(--menta-g, #CFEEDD); border-bottom: 2px solid var(--menta-g, #CFEEDD); transform: rotate(-45deg); }
+.pp-sabe-vacio { margin: 0; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .12); font-size: 13.5px; color: rgba(255, 255, 255, .62); }
+
+/* El personaje: una carpeta con cara, diseño propio */
+.pp-asis { flex: none; width: 56px; height: 56px; }
+.pp-asis-pest { fill: #C9BDF7; }
+.pp-asis-cuerpo { fill: var(--lavanda-g, #E4DEFC); }
+.pp-asis-ojo { fill: var(--tinta, #141519); transform-box: fill-box; transform-origin: center; animation: pp-parpadeo 5.2s infinite; }
+.pp-asis-boca { stroke: var(--tinta, #141519); }
+.pp-asis-cara { transform-box: view-box; transform-origin: 48px 52px; }
+.pp-asiente .pp-asis-cara { animation: pp-asentir 620ms var(--muelle-corto, cubic-bezier(.34, 1.45, .64, 1)) 1; }
+@keyframes pp-parpadeo { 0%, 94%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.12); } }
+@keyframes pp-asentir { 0% { transform: translateY(0); } 35% { transform: translateY(3px); } 100% { transform: translateY(0); } }
+
+/* ── Las carpetas ─────────────────────────────────── */
+.pp-carpetas { padding: 28px; border-radius: var(--pp-radio-panel); background: var(--surface, #fff); }
+.pp-cab h2 { margin: 0; font: 650 22px var(--font); letter-spacing: -.02em; color: var(--tinta, #141519); }
+.pp-cab p { margin: 6px 0 0; font-size: 13.5px; color: var(--tinta-2, #50535E); }
+.pp-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0 0; padding: 0; list-style: none; }
+.pp-carpeta { display: flex; flex-direction: column; border-radius: var(--pp-radio-tarjeta); background: var(--hundido, #F2F3F6); }
+.pp-carpeta.pp-prota { grid-column: 1 / -1; background: var(--lavanda-g, #E4DEFC); }
+.pp-carpeta-btn {
+  display: grid; gap: 6px; width: 100%; padding: 18px 20px; border: 0; border-radius: inherit; background: transparent;
+  text-align: left; font: inherit; color: var(--tinta, #141519); cursor: pointer;
+  transition: scale 120ms ease-out, background-color 150ms ease-out;
+}
+.pp-carpeta-btn:hover { background: rgba(20, 21, 25, .03); }
+.pp-carpeta-btn:active { scale: .985; }
+.pp-carpeta-btn:disabled { cursor: default; }
+.pp-carpeta-btn:disabled:hover { background: transparent; }
+.pp-carpeta-btn:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }
+.pp-carpeta-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pp-carpeta-top b { font: 650 15.5px var(--font); letter-spacing: -.01em; }
+.pp-ensena { font-size: 13.5px; color: var(--tinta-2, #50535E); }
+.pp-detalle { font: 500 12px var(--mono); color: var(--tinta-3, #6B6E79); }
+.pp-prota .pp-carpeta-top b { font-size: 17px; }
+.pp-prota .pp-ensena { color: var(--lavanda-gt, #3F3470); }
+
+.pp-chip { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.pp-chip-falta, .pp-chip-despues, .pp-chip-jefe { background: #fff; color: var(--tinta-2, #50535E); }
+.pp-chip-vieja { background: var(--durazno-g, #FCE3CC); color: var(--durazno-gt, #6E4516); }
+.pp-chip-lista { background: var(--menta-g, #CFEEDD); color: var(--menta-gt, #1F5A3C); }
+.pp-prota .pp-chip-falta { background: rgba(255, 255, 255, .7); }
+
+.pp-acciones { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 18px; }
+.pp-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px;
+  font: 600 14px var(--font); cursor: pointer; white-space: nowrap;
+  transition: scale 120ms ease-out, background-color 150ms ease-out;
+}
+.pp-btn:active { scale: .97; }
+.pp-btn:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }
+.pp-btn-tinta { background: var(--tinta, #141519); color: #fff; box-shadow: var(--sombra-toque, none); }
+.pp-btn-tinta:hover { background: #2A2C33; }
+.pp-btn-suave { background: rgba(255, 255, 255, .7); color: var(--tinta, #141519); }
+.pp-btn-suave:hover { background: #fff; }
+
+.pp-pulgar { display: none; }
+
+/* ── Celular: el asistente en franja, carpetas en lista, acción abajo ── */
+@media (max-width: 760px) {
+  .pp { padding: 16px 16px 112px; }
+  .pp-caja { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .pp-arte { position: static; padding: 18px 20px; gap: 14px; border-radius: 24px; }
+  .pp-quien small { display: none; }
+  .pp-asis { width: 44px; height: 44px; }
+  .pp-frase { font-size: 17px; }
+  .pp-sabe, .pp-sabe-vacio { display: none; }
+  .pp-carpetas { padding: 20px 16px; border-radius: 24px; }
+  .pp-cab h2 { font-size: 19px; }
+  .pp-lista { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 16px; }
+  .pp-carpeta-btn { padding: 16px; }
+  .pp-acciones .pp-btn-tinta { display: none; }   /* la acción vive abajo, en la zona del pulgar */
+  .pp-acciones { padding: 0 16px 16px; }
+  .pp-acciones:empty { display: none; }
+  .pp-pulgar {
+    display: block; position: fixed; left: 16px; right: 16px; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); z-index: 30;
+  }
+  .pp-pulgar .pp-btn { width: 100%; min-height: 52px; font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pp-asis-ojo, .pp-asiente .pp-asis-cara { animation: none; }
+  .pp-barra i, .pp-carpeta-btn, .pp-btn { transition: none; }
+}
+
+/* La próxima carpeta va primero y ocupa todo el ancho; las demás, de a dos */
+.pp-carpeta.pp-prota { order: -1; }

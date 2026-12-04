@@ -40,6 +40,8 @@
     return String(s == null ? '' : s)
       .toLowerCase()
       .normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/(\d)[,.](\d)/g, '$1$2')
+      .replace(/\bryz\b/g, 'ryzen')
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
   }
@@ -47,40 +49,62 @@
   var VACIAS = { de: 1, del: 1, la: 1, el: 1, los: 1, las: 1, un: 1, una: 1, para: 1, con: 1, sin: 1, por: 1, que: 1, y: 1, o: 1, en: 1, mas: 1, muy: 1, algo: 1, tenga: 1, quiero: 1, busco: 1, necesito: 1 };
 
   function tokens(s) {
-    var out = [], parts = norm(s).split(' ');
+    // "tarjeta madre" / "placa madre" es la board, no una tarjeta de video
+    var out = [], parts = norm(s).replace(/\b(tarjeta|placa) madre\b/g, 'board').split(' ');
     for (var i = 0; i < parts.length; i++) {
       var t = parts[i];
       if (!t || VACIAS[t]) continue;
-      if (t.length < 2) continue;
-      out.push(t);
+      if (t.length < 2 && !/\d/.test(t)) continue;
+      out.push(singular(t));
     }
     return out;
   }
 
-  // Palabras con las que un cliente (o el modelo) nombra una categoría. Sirven
-  // para dos cosas: deducir la categoría de una consulta suelta y no castigar
-  // una palabra que describe bien al producto aunque no esté en su nombre.
+  // "gamers" -> "gamer", "teclados" -> "teclado", "monitores" -> "monitor".
+  // Como la búsqueda acepta prefijos, la forma corta sigue encontrando la
+  // larga. No toca modelos con números ni palabras que ya nombran categoría.
+  function singular(t) {
+    if (t.length < 5 || /\d/.test(t) || /(ss|us|is)$/.test(t)) return t;
+    if (CAT_DE_PALABRA && CAT_DE_PALABRA[t]) return t;
+    if (/[rlnd]es$/.test(t) && t.length >= 6) return t.slice(0, -2);
+    if (/s$/.test(t)) return t.slice(0, -1);
+    return t;
+  }
+
+  // Palabras con las que un cliente (o el modelo) nombra una categoría.
+  // `g` son nombres genéricos de la categoría (suman puntos aunque no estén
+  // escritos en el nombre del producto); `p` incluye además marcas o tecnologías
+  // que permiten deducir la categoría pero sí deben aparecer en el producto.
   var SINONIMOS = [
-    { cat: 'GRÁFICA',        p: ['grafica', 'gpu', 'video', 'tarjeta', 'rtx', 'gtx', 'radeon', 'geforce'] },
-    { cat: 'PROCESADOR',     p: ['procesador', 'cpu', 'ryzen', 'core', 'intel', 'amd'] },
-    { cat: 'BOARD',          p: ['board', 'motherboard', 'placa', 'madre', 'tarjeta madre', 'mainboard'] },
-    { cat: 'MEMORIA',        p: ['memoria', 'ram', 'ddr4', 'ddr5'] },
-    { cat: 'ALMACENAMIENTO', p: ['disco', 'ssd', 'nvme', 'hdd', 'almacenamiento', 'm2'] },
-    { cat: 'FUENTE',         p: ['fuente', 'psu', 'poder', 'vatios'] },
-    { cat: 'CAJA',           p: ['caja', 'chasis', 'gabinete', 'torre', 'case'] },
-    { cat: 'DISIPADOR',      p: ['disipador', 'cooler', 'refrigeracion', 'ventilador', 'aio'] },
-    { cat: 'MONITOR',        p: ['monitor', 'pantalla'] },
-    { cat: 'PORTÁTIL',       p: ['portatil', 'laptop', 'notebook'] },
-    { cat: 'TECLADO',        p: ['teclado'] },
-    { cat: 'MOUSE',          p: ['mouse', 'raton'] },
-    { cat: 'AUDÍFONOS',      p: ['audifonos', 'diadema', 'headset', 'auriculares'] },
-    { cat: 'ENSAMBLADO',     p: ['equipo', 'computador', 'pc', 'torre armada', 'ensamblado'] }
+    { cat: 'GRÁFICA',        g: ['grafica', 'gpu', 'video', 'tarjeta'], p: ['grafica', 'gpu', 'video', 'tarjeta', 'rtx', 'gtx', 'radeon', 'geforce'] },
+    { cat: 'PROCESADOR',     g: ['procesador', 'cpu'], p: ['procesador', 'cpu', 'ryzen', 'core', 'intel', 'amd'] },
+    { cat: 'BOARD',          g: ['board', 'motherboard', 'placa', 'madre', 'tarjeta madre', 'mainboard'], p: ['board', 'motherboard', 'placa', 'madre', 'tarjeta madre', 'mainboard'] },
+    { cat: 'MEMORIA',        g: ['memoria', 'ram'], p: ['memoria', 'ram', 'ddr4', 'ddr5'] },
+    { cat: 'ALMACENAMIENTO', g: ['disco', 'almacenamiento'], p: ['disco', 'ssd', 'nvme', 'hdd', 'almacenamiento', 'm2'] },
+    { cat: 'FUENTE',         g: ['fuente', 'psu', 'poder', 'vatios'], p: ['fuente', 'psu', 'poder', 'vatios'] },
+    { cat: 'CAJA',           g: ['caja', 'chasis', 'gabinete', 'torre', 'case'], p: ['caja', 'chasis', 'gabinete', 'torre', 'case'] },
+    { cat: 'DISIPADOR',      g: ['disipador', 'cooler'], p: ['disipador', 'cooler', 'refrigeracion', 'ventilador', 'aio'] },
+    { cat: 'MONITOR',        g: ['monitor', 'pantalla'], p: ['monitor', 'pantalla'] },
+    { cat: 'PORTÁTIL',       g: ['portatil', 'laptop', 'notebook'], p: ['portatil', 'laptop', 'notebook'] },
+    { cat: 'TECLADO',        g: ['teclado'], p: ['teclado'] },
+    { cat: 'MOUSE',          g: ['mouse', 'raton'], p: ['mouse', 'raton'] },
+    { cat: 'AUDÍFONOS',      g: ['audifonos', 'diadema', 'headset', 'auriculares'], p: ['audifonos', 'diadema', 'headset', 'auriculares'] },
+    { cat: 'ENSAMBLADO',     g: ['equipo', 'computador', 'pc', 'torre armada', 'ensamblado', 'armado', 'armada', 'escritorio'], p: ['equipo', 'computador', 'pc', 'torre armada', 'ensamblado', 'armado', 'armada', 'escritorio'] }
   ];
 
   var CAT_DE_PALABRA = (function () {
     var m = {};
     for (var i = 0; i < SINONIMOS.length; i++) {
       for (var j = 0; j < SINONIMOS[i].p.length; j++) m[norm(SINONIMOS[i].p[j])] = SINONIMOS[i].cat;
+    }
+    return m;
+  })();
+
+  var GENERICO_DE_PALABRA = (function () {
+    var m = {};
+    for (var i = 0; i < SINONIMOS.length; i++) {
+      var gs = SINONIMOS[i].g || [];
+      for (var j = 0; j < gs.length; j++) m[norm(gs[j])] = SINONIMOS[i].cat;
     }
     return m;
   })();
@@ -93,6 +117,72 @@
   }
 
   // ── Catálogo ────────────────────────────────────────────────
+
+  function enriquecerTexto(nombre, categoria, extra) {
+    var base = norm(nombre) + (extra ? ' ' + norm(extra) : '');
+    var tags = [];
+    if (/\b(a620|b650|b840|b850|x670|x870)[a-z0-9]*\b/.test(base) || (/\b[24]?ddr5\b/.test(base) && /\bryzen\b/.test(base))) tags.push('am5');
+    if (/\b(a320|a520|b450|b550|x570)[a-z0-9]*\b/.test(base) || (/\b[24]?ddr4\b/.test(base) && /\bryzen\b/.test(base))) tags.push('am4');
+    if (/\b(h610|b660|b760|z690|z790)[a-z0-9]*\b/.test(base) || /\b(xii|xiii|xiv)\b/.test(base)) tags.push('lga1700');
+    if (/\b(b860|z890)[a-z0-9]*\b/.test(base)) tags.push('lga1851');
+    if (/\b([24]ddr5|d5)\b/.test(base)) tags.push('ddr5');
+    if (/\b([24]ddr4|d4)\b/.test(base)) tags.push('ddr4');
+    var mGb = base.match(/\b(\d{1,3})g\b/g);
+    if (mGb) {
+      for (var k = 0; k < mGb.length; k++) tags.push(mGb[k] + 'b');
+    }
+    var mTb = base.match(/\b(\d{1,2})\s*teras?\b/);
+    if (mTb) {
+      tags.push(mTb[1] + 'tb');
+      if (/\bsata\b/.test(base) && !/\b(ssd|solido)\b/.test(base)) tags.push('hdd disco duro');
+    }
+    if (/\bgaming\b/.test(base) || (categoria === 'PORTÁTIL' && /\b(rtx|gtx|tuf|rog|legion|loq|katana|cyborg|nitro|omen|victus)\b/.test(base))) tags.push('gamer gaming');
+    if (/\bgamer\b/.test(base)) tags.push('gaming');
+    // Periféricos de marca o serie gamer que no dicen "gamer" en el nombre
+    // (G203, G305, G PRO, Legion M220, T-Dagger...).
+    if (tags.indexOf('gamer gaming') === -1 && !/\bgamer\b/.test(base) && /mouse|teclado|audifono|diadema|perifer|combo|headset/.test(norm(categoria) + ' ' + base)
+      && (/\b(redragon|t ?dagger|cougar|razer|hyperx|corsair|steelseries|glorious|xpg|aorus|rog|legion|predator|fantech|marvo|havit|motospeed|vsg|nitro|tuf)\b/.test(base)
+        || (/\blogitech\b/.test(base) && /\bg ?(\d{3}[a-z]?|pro)\b/.test(base)))) tags.push('gamer gaming');
+    if (categoria === 'MONITOR') {
+      if (/\b4k\b/.test(base) && !/\buhd\b/.test(base)) tags.push('uhd');
+      if (/\buhd\b/.test(base) && !/\b4k\b/.test(base)) tags.push('4k');
+      if (/\b2k\b/.test(base) && !/\bqhd\b/.test(base)) tags.push('qhd');
+      if (/\bqhd\b/.test(base) && !/\b2k\b/.test(base)) tags.push('2k');
+      if (/\b(proart|ultrafine|dci ?p3|profesional|creator|srgb|adobe)\b/.test(base)) {
+        tags.push('profesional diseno color colores fotografia edicion creadores srgb gama alta premium');
+      } else if (/\b(4k|5k|uhd|oled|qd ?oled|woled|rog)\b/.test(base)) {
+        tags.push('gama alta premium');
+      }
+    }
+    if (categoria === 'PORTÁTIL' && /\b(rtx ?(40[6789]0|50[6789]0)|oled|macbook|proart|legion|rog|zenbook|omen)\b/.test(base)) {
+      tags.push('gama alta premium profesional diseno');
+    }
+    if (/\b(ergo|ergonomic|ergonomico|ergonomica|vertical|wave keys)\b/.test(base)) {
+      tags.push('ergonomico ergonomica ergo postura tendinitis');
+    }
+    if (/\b(silent|pebble|wave keys|mk295|mk470|mk540|mk880|pop icon)\b/.test(base)) {
+      tags.push('silencioso silenciosa oficina inalambrico');
+    }
+    if (categoria === 'MOUSE' && /\bleft\b/.test(base)) {
+      tags.push('zurdo zurdos izquierdo izquierda');
+    }
+    if (/^silla\b/.test(base)) {
+      if (/\b(speeder|stryder|terminator|t3 rush|tc100|ergo|malla|mesh)\b/.test(base)) {
+        tags.push('ergonomica ergonomico postura lumbar oficina');
+      } else {
+        tags.push('oficina postura');
+      }
+    }
+    if (/\bsoporte\s+monitor\b/.test(base)) {
+      tags.push('brazo ergonomico postura');
+    }
+    if (categoria === 'ENSAMBLADO') tags.push('torre');
+    if (categoria === 'DISIPADOR' && /\b(refrigeracion|coreliquid|poseidon|nautilus|vortex|symphony|skeleton)\b/.test(base)) tags.push('liquida aio');
+    if (/\b(camara|webcam)\b/.test(base)) tags.push('camara web webcam');
+    if (/\b(game\s*pad|joystick)\b/.test(base)) tags.push('gamepad control mando');
+    if (/\bpasta\s+refrigerante\b/.test(base)) tags.push('termica pasta termica');
+    return base + (tags.length ? ' ' + tags.join(' ') : '');
+  }
 
   /**
    * Pasa el catálogo de la app a la forma que consumen las herramientas.
@@ -109,12 +199,15 @@
       if (!nombre) continue;
       var precio = Math.round(Number(p.price != null ? p.price : p.precio) * factor);
       if (!isFinite(precio) || precio <= 0) continue;
+      var categoria = String(p._cat || p.cat || p.category || 'ADICIONAL');
+      var n = enriquecerTexto(nombre, categoria, p._extra || p.cat || p.category || '');
       out.push({
         sku: String(p.sku == null ? '' : p.sku),
         nombre: nombre,
-        categoria: String(p._cat || p.cat || p.category || 'ADICIONAL'),
+        categoria: categoria,
         precio_cop: precio,
-        _n: norm(nombre)
+        _n: n,
+        _w: n.split(' ')
       });
     }
     return out;
@@ -123,23 +216,61 @@
   // ── Búsqueda ────────────────────────────────────────────────
 
   var LIMITE_DEF = 8, LIMITE_MAX = 25;
+  var BLANDAS = {
+    gamer: 1, gaming: 1, rgb: 1, inalambrico: 1, bluetooth: 1, economico: 1, barato: 1, bueno: 1, mejor: 1, profesional: 1,
+    gama: 1, alta: 1, media: 1, baja: 1, premium: 1, tope: 1, diseno: 1, color: 1, colores: 1, edicion: 1, fotografia: 1, creadores: 1, srgb: 1, oficina: 1, estudio: 1,
+    ergonomico: 1, ergonomica: 1, postura: 1, lumbar: 1, tendinitis: 1, silencioso: 1, silenciosa: 1, espanol: 1
+  };
+  var INTENCION_ALTA = { alta: 1, premium: 1, tope: 1, profesional: 1, diseno: 1, color: 1, colores: 1, edicion: 1, fotografia: 1, creadores: 1, srgb: 1, '4k': 1, '5k': 1, oled: 1, proart: 1 };
+  var INTENCION_BAJA = { economico: 1, barato: 1, baja: 1 };
+
+  function coincideToken(prod, t) {
+    var ws = prod._w || (prod._n ? prod._n.split(' ') : []);
+    for (var i = 0; i < ws.length; i++) {
+      if (ws[i] === t) return 3;
+    }
+    if (t.length < 2) return 0;
+    var tieneDigito = /\d/.test(t);
+    for (var j = 0; j < ws.length; j++) {
+      var w = ws[j];
+      if (!tieneDigito) {
+        if (t.length >= 3 && w.indexOf(t) === 0) return 2;
+      } else {
+        if (w.indexOf(t) === 0 || (t.length >= 3 && w.indexOf(t) !== -1)) return 2;
+      }
+    }
+    return 0;
+  }
 
   function puntaje(prod, ts) {
     if (!ts.length) return 1;
     var hits = 0, score = 0;
     for (var i = 0; i < ts.length; i++) {
       var t = ts[i];
-      if (prod._n.indexOf(t) !== -1) {
+      var catGen = GENERICO_DE_PALABRA[t];
+      var catToken = CAT_DE_PALABRA[t];
+      var m = coincideToken(prod, t);
+      if (catGen && catGen === prod.categoria) {
         hits++;
-        // Palabra completa pesa más que "70" dentro de "5070".
-        score += new RegExp('(^| )' + t + '( |$)').test(prod._n) ? 3 : 2;
-      } else if (CAT_DE_PALABRA[t] && CAT_DE_PALABRA[t] === prod.categoria) {
+        score += 4;
+      } else if (m) {
+        var esComboOPc = prod.categoria === 'PERIFÉRICOS' || prod.categoria === 'ENSAMBLADO';
+        // "memoria portatil", "disco portatil": piezas PARA portátil, no el portátil
+        if (catGen === 'PORTÁTIL' && (prod.categoria === 'MEMORIA' || prod.categoria === 'ALMACENAMIENTO')) esComboOPc = true;
+        if (catGen && prod.categoria && prod.categoria !== 'ADICIONAL' && !esComboOPc && catGen !== prod.categoria) return 0;
+        if (catToken && prod.categoria && prod.categoria !== 'ADICIONAL' && !esComboOPc && catToken !== prod.categoria && !/\d/.test(t)) continue;
         hits++;
-        score += 1;
+        score += m;
+      } else if (/\d/.test(t)) {
+        // Si la consulta pide un modelo, capacidad, potencia o generación concreta (ej. "4060", "8500g", "7", "1tb", "am5") y no está, descartar.
+        return 0;
       }
     }
-    // Menos de la mitad de las palabras: no es lo que están buscando.
-    if (hits * 2 < ts.length) return 0;
+    var minHits = ts.length <= 2 ? ts.length : ts.length - 1;
+    if (hits < minHits) return 0;
+    if (prod.categoria === 'MEMORIA' && /^portatil\b/.test(prod._n) && ts.indexOf('portatil') === -1 && ts.indexOf('laptop') === -1) {
+      score = Math.max(1, score - 1);
+    }
     return score;
   }
 
@@ -160,18 +291,77 @@
       if (!s) continue;
       hallados.push({ p: p, s: s });
     }
-    // Mejor coincidencia primero y, a igual coincidencia, lo más barato: el
-    // vendedor casi siempre quiere la opción que cabe en el presupuesto.
-    hallados.sort(function (a, b) { return b.s - a.s || a.p.precio_cop - b.p.precio_cop; });
+    // "mouse gamer" sin ningún resultado: el modificador (gamer, rgb,
+    // inalámbrico...) deja de ser obligatorio y solo ordena.
+    if (!hallados.length && ts.length >= 2) {
+      var duros = ts.filter(function (t) { return !BLANDAS[t]; });
+      if (duros.length && duros.length < ts.length) {
+        var vistos = {};
+        for (var h = 0; h < hallados.length; h++) vistos[hallados[h].p.sku + '|' + hallados[h].p.nombre] = 1;
+        for (var i2 = 0; i2 < catalogo.length; i2++) {
+          var p2 = catalogo[i2];
+          if (vistos[p2.sku + '|' + p2.nombre]) continue;
+          if (p2.precio_cop < min || p2.precio_cop > max) continue;
+          if (cat && norm(p2.categoria) !== cat) continue;
+          var s2 = puntaje(p2, duros);
+          if (s2) hallados.push({ p: p2, s: s2 - 1 });
+        }
+      }
+    }
+    var orden = String(args.orden || '').toLowerCase().trim();
+    var pideBaja = ts.some(function (t) { return !!INTENCION_BAJA[t]; });
+    var pideAlta = !pideBaja && ts.some(function (t) { return !!INTENCION_ALTA[t]; });
+    if (!orden) orden = pideAlta ? 'precio_desc' : 'precio_asc';
+
+    // Rango real de precios de TODAS las coincidencias (no solo las devueltas)
+    var precioMinHallado = 0, precioMaxHallado = 0;
+    for (var m = 0; m < hallados.length; m++) {
+      var pr = hallados[m].p.precio_cop;
+      if (!precioMinHallado || pr < precioMinHallado) precioMinHallado = pr;
+      if (pr > precioMaxHallado) precioMaxHallado = pr;
+    }
+
+    if (orden === 'precio_desc') {
+      hallados.sort(function (a, b) { return b.s - a.s || b.p.precio_cop - a.p.precio_cop; });
+    } else {
+      // Mejor coincidencia primero y, a igual coincidencia, lo más barato
+      hallados.sort(function (a, b) { return b.s - a.s || a.p.precio_cop - b.p.precio_cop; });
+    }
+
+    var elegidos = hallados;
+    // Modo 'variado': cuando hay muchas referencias con precios muy distintos
+    // (ej. 30 monitores de $289k a $3,8M) y el cliente no pidió económico ni gama alta,
+    // reparte la muestra desde entrada hasta gama alta en vez de mostrar solo lo más barato.
+    if (orden === 'variado' && hallados.length > limite && precioMinHallado > 0 && precioMaxHallado / precioMinHallado >= 2.2) {
+      var topS = hallados[0].s;
+      var pool = hallados.filter(function (x) { return x.s >= topS - 1; });
+      if (pool.length > limite) {
+        pool.sort(function (a, b) { return a.p.precio_cop - b.p.precio_cop; });
+        var muestra = [];
+        var usados = {};
+        for (var idx = 0; idx < limite; idx++) {
+          var pos = limite === 1 ? 0 : Math.round(idx * (pool.length - 1) / (limite - 1));
+          while (pos < pool.length && usados[pos]) pos++;
+          if (pos < pool.length) {
+            usados[pos] = 1;
+            muestra.push(pool[pos]);
+          }
+        }
+        elegidos = muestra;
+      }
+    }
 
     var productos = [];
-    for (var k = 0; k < hallados.length && k < limite; k++) {
-      var q = hallados[k].p;
+    for (var k = 0; k < elegidos.length && k < limite; k++) {
+      var q = elegidos[k].p;
       productos.push({ sku: q.sku, nombre: q.nombre, categoria: q.categoria, precio_cop: q.precio_cop });
     }
     return {
       total_encontrados: hallados.length,
       mostrando: productos.length,
+      precio_min_encontrado: precioMinHallado,
+      precio_max_encontrado: precioMaxHallado,
+      orden_usado: orden,
       productos: productos,
       moneda: 'COP',
       nota: 'precio_cop está en pesos colombianos e incluye IVA. No sumes IVA ni conviertas.',
@@ -238,6 +428,7 @@
       categoria: { type: 'string', description: 'Filtro exacto de categoría. Ej: BOARD, PROCESADOR, MEMORIA, ALMACENAMIENTO, GRÁFICA, FUENTE, CAJA, DISIPADOR, MONITOR, PORTÁTIL.' },
       precio_min: { type: 'number', description: 'Precio mínimo en pesos colombianos.' },
       precio_max: { type: 'number', description: 'Precio máximo en pesos colombianos.' },
+      orden: { type: 'string', description: 'Cómo ordenar: variado (mezcla gamas), precio_desc (gama alta primero), precio_asc (más económico primero).' },
       limite: { type: 'number', description: 'Cuántos productos devolver (1 a 25, por defecto 8).' }
     },
     requeridos: [],
@@ -248,7 +439,7 @@
       if (!args.categoria && args.consulta) {
         var sugerida = categoriaDeTexto(args.consulta);
         if (sugerida) {
-          var conCat = buscar(catalogo, { consulta: args.consulta, categoria: sugerida, precio_min: args.precio_min, precio_max: args.precio_max, limite: args.limite });
+          var conCat = buscar(catalogo, { consulta: args.consulta, categoria: sugerida, precio_min: args.precio_min, precio_max: args.precio_max, orden: args.orden, limite: args.limite });
           if (!conCat.sin_resultados) return conCat;
         }
       }
@@ -354,7 +545,7 @@
     L.push('- Antes de recomendar o de dar un precio, busca. Si la búsqueda no devuelve nada, dilo con todas las letras: "eso no lo tenemos en la lista".');
     L.push('- precio_cop está en pesos colombianos e incluye IVA. No sumes IVA, no conviertas a dólares, no redondees hacia arriba.');
     L.push('- No inventes especificaciones. Lo único confiable es el nombre del producto.');
-    L.push('- No prometas tiempos de entrega ni afirmes que hay unidades disponibles: el catálogo es de precios, no de inventario.');
+    L.push('- Disponibilidad: si el producto trae nivel y frase, usa esa frase tal cual (A en bodega, B confirmado hoy, C solo precio de lista: no afirmes que hay unidades, D sin precio: no des precio). Sin nivel, no prometas tiempos de entrega ni afirmes que hay unidades: el catálogo es de precios, no de inventario.');
     if (modoCliente) {
       L.push('- Preséntate como asistente automático la primera vez que escribas. No te hagas pasar por una persona.');
       L.push('- No negocies descuentos ni precios especiales. Si insisten, pasa la conversación a un asesor.');
@@ -393,7 +584,31 @@
     return L.join('\n');
   }
 
+  // ¿De cuáles productos habla un texto? Un producto cuenta si el texto trae
+  // alguna palabra de su nombre que ningún otro de la lista tiene ("azul",
+  // "m908", "g502"). Sirve para no mandar la comparativa de 5 colores cuando
+  // la respuesta es sobre uno solo.
+  function productosMencionados(texto, productos) {
+    var lista = Array.isArray(productos) ? productos : [];
+    var enTexto = {};
+    norm(texto).split(' ').forEach(function (w) { if (w) enTexto[w] = 1; });
+    var cuenta = {};
+    var palabras = lista.map(function (p) {
+      var ws = {};
+      norm(p && (p.nombre || p.name)).split(' ').forEach(function (w) { if (w.length >= 3 || /\d/.test(w)) ws[w] = 1; });
+      Object.keys(ws).forEach(function (w) { cuenta[w] = (cuenta[w] || 0) + 1; });
+      return ws;
+    });
+    return lista.filter(function (p, i) {
+      return Object.keys(palabras[i]).some(function (w) {
+        if (cuenta[w] !== 1 || !enTexto[w]) return false;
+        return !VACIAS[w];
+      });
+    });
+  }
+
   root.AgentTools = {
+    productosMencionados: productosMencionados,
     registrar: registrar,
     definiciones: definiciones,
     ejecutar: ejecutar,

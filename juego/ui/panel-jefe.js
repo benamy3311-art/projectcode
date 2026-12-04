@@ -54,7 +54,9 @@
       var b = e.target.closest('[data-periodo]');
       if (b) { _periodo = b.getAttribute('data-periodo'); pintar(); return; }
       var r = e.target.closest('[data-pj-recargar]');
-      if (r) { _cargadoAt = 0; cargar(); }
+      if (r) { _cargadoAt = 0; cargar(); return; }
+      // Pagos por revisar: se revisan aquí mismo, uno por uno (ui/pagos-venta.js)
+      if (e.target.closest('[data-pj-revisar]') && window.PagosVenta) PagosVenta.revisar();
     });
     return p;
   }
@@ -87,6 +89,55 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
+  // ── Caché que sobrevive a las recargas ───────────────────
+  // Antes cada apertura del panel leía hasta 3.000 cotizaciones, 500 chats y
+  // 500 búsquedas: con varias recargas al día se agotaba la cuota gratuita de
+  // Firestore. Ahora se guarda lo leído (solo los campos que usa el panel) y
+  // en cada apertura se piden SOLO los documentos que cambiaron desde la
+  // última vez. Una vez al día se relee todo (por si algo se borró).
+  var DIA = 86400000, MAX_DELTA = 400;
+  function claveCache(n) { return 'pc_pj_' + n + ':' + miCorreo() + ':' + new Date().getFullYear(); }
+  function leerCache(n) { try { return JSON.parse(localStorage.getItem(claveCache(n)) || 'null'); } catch (e) { return null; } }
+  function guardarCache(n, c) { try { localStorage.setItem(claveCache(n), JSON.stringify(c)); } catch (e) { try { localStorage.removeItem(claveCache(n)); } catch (x) {} } }
+  function TSde(ms) { var TS = window.firebase && firebase.firestore && firebase.firestore.Timestamp; return TS ? TS.fromMillis(ms) : new Date(ms); }
+
+  // o: { nombre, col, campo, desde (ms o 0), limite, slim(d) }
+  function sincronizar(db, o) {
+    var c = leerCache(o.nombre);
+    var completa = !c || !c.docs || Date.now() - (c.completaAt || 0) > DIA;
+    var q = db.collection(o.col);
+    if (completa) {
+      if (o.desde) q = q.where(o.campo, '>=', TSde(o.desde));
+      q = q.orderBy(o.campo, 'desc').limit(o.limite);
+    } else {
+      q = q.where(o.campo, '>=', TSde(c.max || 0)).orderBy(o.campo, 'desc').limit(MAX_DELTA);
+    }
+    return q.get().then(function (s) {
+      var docs = completa ? {} : c.docs, max = completa ? 0 : (c.max || 0);
+      s.docs.forEach(function (d) {
+        var x = d.data() || {};
+        var t = msDe(x[o.campo]);
+        if (t > max) max = t;
+        docs[d.id] = o.slim(x);
+      });
+      // Si cambiaron demasiadas, la próxima vez se relee todo
+      var nuevo = { docs: docs, max: max, completaAt: completa ? Date.now() : c.completaAt };
+      if (!completa && s.size >= MAX_DELTA) nuevo.completaAt = 0;
+      guardarCache(o.nombre, nuevo);
+      return Object.keys(docs).map(function (k) { return docs[k]; });
+    });
+  }
+  function ms0(v) { return msDe(v) || undefined; }
+  function slimQuote(x) {
+    return {
+      estado: x.estado, total: x.total, dateKey: x.dateKey, estadoUpdatedAt: ms0(x.estadoUpdatedAt), updatedAt: ms0(x.updatedAt), createdAt: ms0(x.createdAt),
+      email: x.email, asesor: x.asesor, cliente: x.cliente, _piiLocked: x._piiLocked, num: x.num, letra: x.letra,
+      items: (x.items || []).slice(0, 25).map(function (it) { return { name: it && it.name, qty: it && it.qty }; })
+    };
+  }
+  function slimChat(x) { return { ultimoAt: ms0(x.ultimoAt), noLeidos: x.noLeidos, asignado: x.asignado, ventanaHasta: ms0(x.ventanaHasta) }; }
+  function slimFallida(x) { return { query: x.query, dateKey: x.dateKey, createdAt: ms0(x.createdAt) }; }
+
   // ── Carga ────────────────────────────────────────────────
   function cargar() {
     var db = window._slDb;
@@ -95,29 +146,36 @@
     _cargando = true;
     pintar();
     var desdeAnio = new Date(new Date().getFullYear(), 0, 1);
-    var TS = window.firebase && firebase.firestore && firebase.firestore.Timestamp;
-    var qQuotes = db.collection('user_quotes')
-      .where('updatedAt', '>=', TS ? TS.fromDate(desdeAnio) : desdeAnio)
-      .orderBy('updatedAt', 'desc').limit(3000).get();
-    var qFallidas = db.collection('failed_searches').orderBy('createdAt', 'desc').limit(500).get();
-    var qChats = db.collection('wa_conversations').orderBy('ultimoAt', 'desc').limit(500).get();
+    // Solo lo que cambió desde la última apertura (ver sincronizar)
+    var qQuotes = sincronizar(db, { nombre: 'cot', col: 'user_quotes', campo: 'updatedAt', desde: desdeAnio.getTime(), limite: 3000, slim: slimQuote });
     // El asesor no lee las búsquedas fallidas del equipo (reglas): ni se piden.
-    if (modo() === 'propio') qFallidas = Promise.reject(new Error('no aplica'));
+    var qFallidas = modo() === 'propio' ? Promise.reject(new Error('no aplica')) : sincronizar(db, { nombre: 'fal', col: 'failed_searches', campo: 'createdAt', desde: 0, limite: 300, slim: slimFallida });
+    var qChats = sincronizar(db, { nombre: 'chat', col: 'wa_conversations', campo: 'ultimoAt', desde: 0, limite: 300, slim: slimChat });
     Promise.all([
-      qQuotes.then(function (s) { return s.docs.map(function (d) { return d.data(); }); }),
-      qFallidas.then(function (s) { return s.docs.map(function (d) { return d.data(); }); }).catch(function () { return null; }),
-      qChats.then(function (s) { return s.docs.map(function (d) { return d.data(); }); }).catch(function () { return null; }),
+      qQuotes,
+      qFallidas.catch(function () { return null; }),
+      qChats.catch(function () { return null; }),
       window.Comprobantes ? window.Comprobantes.listar().catch(function () { return null; }) : Promise.resolve(null),
       // Ventas registradas en Vender en ESTE computador (tienda-db, local)
       window.TiendaApp && window.TiendaApp.listo ? window.TiendaApp.listo.then(function (tdb) { return tdb.ventas({ desde: desdeAnio.getTime(), limite: 3000 }); }).catch(function () { return []; }) : Promise.resolve([])
     ]).then(function (r) {
       var quotes = r[0];
-      // Las ventas de Vender que NO salieron de una cotización se suman como
-      // vendidas (las que sí, ya marcaron su cotización: ui/vender.js).
+      // Lo vendido es lo que vale cada venta de Vender, no la cotización de la
+      // que salió: la venta cuenta con su total y su cotización (si la marcó
+      // vendida, ui/vender.js) ya no se suma otra vez. Las cotizaciones
+      // vendidas sin venta en este computador (marcadas a mano u otro equipo)
+      // siguen contando con su total.
       var yoNombre = window.TiendaApp && TiendaApp.usuario ? String(TiendaApp.usuario()).trim().toUpperCase() : '';
+      var refs = {};
       (r[4] || []).forEach(function (vt) {
-        if (vt.estado === 'anulada' || /^Cot\./.test(String(vt.orden && vt.orden.numero || ''))) return;
+        if (vt.estado === 'anulada') return;
+        var m = /^Cot\.\s*(.+)$/.exec(String(vt.orden && vt.orden.numero || '').trim());
+        if (m) refs[m[1].trim()] = true;
         quotes.push({ estado: 'vendida', total: vt.total, estadoUpdatedAt: vt.fecha, dateKey: claveDia(vt.fecha), asesor: vt.usuario || yoNombre, email: miCorreo(), items: [], _venta: true });
+      });
+      quotes.forEach(function (q) {
+        if (q._venta || q.estado !== 'vendida' || typeof quoteDisplayNum !== 'function') return;
+        if (refs[String(quoteDisplayNum(q.num, q.asesor, q.letra))]) q._cubierta = true;
       });
       // Mi panel: solo lo propio
       if (modo() === 'propio') { var yo = miCorreo(); quotes = quotes.filter(function (q) { return String(q.email || '').toLowerCase() === yo; }); }
@@ -141,7 +199,7 @@
     // Las ventas de Vender sin cotización (_venta) cuentan como venta, no como cotización
     var cotizadas = quotes.filter(function (q) { return !q._venta && (msDeClave(q.dateKey) >= desde || (!q.dateKey && msDe(q.createdAt) >= desde)); });
     var vendidas = quotes.filter(function (q) {
-      if (q.estado !== 'vendida') return false;
+      if (q.estado !== 'vendida' || q._cubierta) return false;
       var t = msDe(q.estadoUpdatedAt) || msDeClave(q.dateKey);
       return t >= desde;
     });
@@ -154,7 +212,7 @@
     var inicioG = _periodo === 'hoy' ? inicioDe('semana', ahora) : desde;
     for (var t = inicioG; t <= ahora; t += paso) dias[claveDia(t)] = 0;
     quotes.forEach(function (q) {
-      if (q.estado !== 'vendida') return;
+      if (q.estado !== 'vendida' || q._cubierta) return;
       var k = claveDia(msDe(q.estadoUpdatedAt) || msDeClave(q.dateKey));
       if (k in dias) dias[k] += Number(q.total) || 0;
     });
@@ -220,7 +278,7 @@
     // Lo vendido ayer (para comparar en "Hoy")
     var inicioHoy = inicioDe('hoy', ahora), inicioAyer = inicioHoy - 86400000;
     var vendidoAyer = quotes.filter(function (q) {
-      if (q.estado !== 'vendida') return false;
+      if (q.estado !== 'vendida' || q._cubierta) return false;
       var t3 = msDe(q.estadoUpdatedAt) || msDeClave(q.dateKey);
       return t3 >= inicioAyer && t3 < inicioHoy;
     }).reduce(function (s, q) { return s + (Number(q.total) || 0); }, 0);
@@ -311,7 +369,7 @@
       return '<button type="button" role="tab" data-periodo="' + x[0] + '" aria-selected="' + (x[0] === _periodo) + '" class="' + (x[0] === _periodo ? 'on' : '') + '">' + x[1] + '</button>';
     }).join('') + '</div>';
     var marca = (document.getElementById('sidebarBrandText') || {}).textContent || '';
-    var cab = '<header class="pj-cab"><div><p class="pj-eti">' + (modo() === 'propio' ? 'Mi panel · solo tus datos' : 'Panel del dueño' + (marca ? ' · ' + esc(marca) : '')) + '</p>'
+    var cab = '<header class="pj-cab"><div><p class="pj-eti">' + (modo() === 'propio' ? 'Mi resumen · solo tus datos' : 'Resumen del día' + (marca ? ' · ' + esc(marca) : '')) + '</p>'
       + '<h1>' + esc(titulo()) + '</h1>'
       + '<p class="pj-sub">' + (_cargadoAt ? 'Actualizado a las ' + new Date(_cargadoAt).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) + ' · <button type="button" class="pj-link" data-pj-recargar>Actualizar</button>' : 'Cargando datos del equipo…') + '</p></div>'
       + seg + '</header>';
@@ -341,6 +399,12 @@
       var k = 'k' + (nKpi++);
       return '<div class="pj-kpi' + (k === 'k0' ? ' pj-kpi-arte' : '') + '"><small>' + esc(eti) + '</small><div class="pj-cifra" data-k="' + k + '">' + esc(cifra) + '</div><div class="pj-nota' + (tono ? ' pj-' + tono : '') + '">' + esc(nota) + '</div></div>';
     };
+    // Ya no hay página de Pagos: la tarjeta abre la revisión uno por uno.
+    var kpiPagos = function (n) {
+      nKpi++;
+      if (!n) return '<div class="pj-kpi"><small>Pagos por revisar</small><div class="pj-cifra">' + (n === null ? '—' : '0') + '</div><div class="pj-nota">Nada pendiente</div></div>';
+      return '<button type="button" class="pj-kpi pj-kpi-boton" data-pj-revisar><small>Pagos por revisar</small><div class="pj-cifra">' + n + '</div><div class="pj-nota pj-atencion">Revisar ahora</div></button>';
+    };
     var propio = modo() === 'propio';
     var notaVentas = c.nVendidas + (c.nVendidas === 1 ? ' venta' : ' ventas')
       + (_periodo === 'hoy' ? ' · ayer ' + millones(c.vendidoAyer) : '');
@@ -354,7 +418,7 @@
         : (c.chats ? kpi('Chats', c.chats.total.toLocaleString('es-CO'), c.chats.sinLeer ? c.chats.sinLeer + ' sin leer ahora' : 'Todo leído', c.chats.sinLeer ? 'atencion' : '') : kpi('Cotizado', millones(c.cotizado), 'Valor de todo lo cotizado')))
       + (propio
         ? kpi('En juego', millones(enJuego), c.abiertas.length + (c.abiertas.length === 1 ? ' cotización abierta' : ' cotizaciones abiertas'))
-        : kpi('Pagos por revisar', c.porRevisar === null ? '—' : String(c.porRevisar), c.porRevisar ? 'Comprobantes esperando al jefe' : 'Nada pendiente', c.porRevisar ? 'atencion' : ''))
+        : kpiPagos(c.porRevisar))
       + '</div>';
 
     // Embudo: de cada chat, cuántos terminan en pago
@@ -443,6 +507,13 @@
   else panel();
 
   document.addEventListener('sl:rol', function () { _datos = null; _cargadoAt = 0; });
+
+  // Tras revisar pagos (o subir uno), la cifra se vuelve a contar.
+  document.addEventListener('sl:comprobantes', function () {
+    _cargadoAt = 0;
+    var p = document.getElementById('panel-jefe');
+    if (p && p.offsetParent !== null) cargar();
+  });
 
   window.PanelJefe = { abrir: function () { panel(); cargar(); } };
 })();

@@ -2,11 +2,11 @@
 // FIREBASE AUTH LAYER
 // ============================================================
 // Inicializa Firebase, expone helpers globales y maneja el flujo
-// de login/logout, aprobación de usuarios y modo mantenimiento.
+// de login/logout, y aprobación de usuarios.
 //
 // Globales que expone (window.*):
 //   _slAuth, _slProvider, _slDb       — handles de Firebase
-//   SUPER_ADMINS                      — lista de emails admin
+//   SUPER_ADMINS                      — lista de emails admin (de INSTANCIA)
 //   _isApproved(email)                — chequea si un email está aprobado
 //   _submitPending(user)              — registra solicitud pendiente
 //   _showLoginError(msg)              — pinta error en overlay de login
@@ -14,8 +14,8 @@
 //   _logout()                         — cierra sesión y recarga
 //   _copyEmail()                      — copia email del overlay pendiente
 //
-// Depende de: firebase-app-compat, firebase-auth-compat, firebase-firestore-compat
-// Requiere DOM: #loginOverlay, #pendingOverlay, #pausedOverlay, #authLoading
+// Depende de: instancia.js, firebase-app-compat, firebase-auth-compat, firebase-firestore-compat
+// Requiere DOM: #loginOverlay, #pendingOverlay, #authLoading
 // ============================================================
 (function(){
   // Hint preemptivo sincrónico: si fue Lite en su sesión anterior,
@@ -24,19 +24,19 @@
   // desde el primer instante.
   try { if (localStorage.getItem('sl_was_lite') === '1') window._slUserIsLite = true; } catch(e){}
 
-  var firebaseConfig = {
-    apiKey: "demo-sin-clave",
-    authDomain: "speedlogic-cotizador.firebaseapp.com",
-    projectId: "speedlogic-cotizador",
-    storageBucket: "speedlogic-cotizador.firebasestorage.app",
-    messagingSenderId: "310063020249",
-    appId: "1:310063020249:web:4149cb4a31c4333b00e6c8",
-    measurementId: "G-MYSFLDJYGG"
-  };
+  // Proyecto de Firebase y admins de ESTA empresa: infrastructure/instancia.js
+  // (se carga antes que este archivo).
+  var firebaseConfig = window.INSTANCIA.firebase;
   firebase.initializeApp(firebaseConfig);
   var auth = firebase.auth();
   var provider = new firebase.auth.GoogleAuthProvider();
   var db = firebase.firestore();
+  // Caché local de Firestore (IndexedDB): al recargar, los oyentes retoman
+  // desde lo guardado y Firestore solo cobra lo que cambió (si la última
+  // conexión fue hace menos de 30 min). Sin esto, cada recarga releía todo
+  // y el plan gratuito se agotaba en un día de uso. Varias pestañas comparten
+  // la caché. Si el navegador no puede (modo privado), sigue sin caché.
+  try { if (typeof db.enablePersistence === 'function') db.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
   window._slAuth = auth;
   window._slProvider = provider;
   window._slDb = db;
@@ -45,9 +45,9 @@
   // window._slBranding contiene { brandName, logoUrl, isLite } — siempre
   // refleja la marca activa para este usuario en este momento.
   //
-  // MARCA NEUTRA: es el default del producto. La app no se llama SpeedLogic
-  // — es un producto white-label que se vende a varias tiendas, así que el
-  // nombre y el logo de UNA tienda no pueden ser el default de nadie. Cada
+  // MARCA DEL PRODUCTO: ProjectCode es la empresa que vende la suite. Es
+  // white-label, así que el nombre y el logo de UNA tienda cliente no pueden
+  // ser el default de nadie. Cada
   // cliente pone los suyos en config/branding (admin) y, para los
   // documentos, en Configuración → "Subir logo".
   //
@@ -56,18 +56,19 @@
   // tienda sería uso indebido de marca ajena. Por eso en ese caso se fuerza
   // acá y no se puede cambiar desde el admin.
   var NEUTRAL_BRAND = {
-    brandName: 'Cotizador Web',
+    brandName: 'ProjectCode',
     logoUrl: '' // sin imagen — se renderiza el texto del brand en su lugar
   };
   // "Marca personalizada activa" = a este usuario NO se le pueden mostrar
-  // los nombres internos de SpeedLogic (las listas "Store"/"Lago", el link a
+  // los nombres internos de Projectcode (las listas "Store"/"Lago", el link a
   // la tienda, etc.). Es la misma regla para toda la app: la usan
   // _applyBranding acá abajo y ui/patch-notes.js, que tienen que coincidir
   // siempre. Devuelve false si el branding todavía no se aplicó (arranque).
   window._slIsBranded = function () {
     if (window._slUserIsLite) return true;
     var b = window._slBranding;
-    return !!(b && b.customEnabled && b.brandName !== 'SpeedLogic');
+    var n = String((b && b.brandName) || '').toLowerCase();
+    return !!(b && b.customEnabled && n !== 'projectcode' && n !== 'speedlogic');
   };
 
   window._slBranding = null;
@@ -120,8 +121,8 @@
     }
 
     // Title del tab. El nombre de marca lo pone el logo/brand; el sufijo
-    // describe el producto: "SpeedLogic Suite" (antes "· Cotizador").
-    document.title = brand + ' Suite';
+    // describe el producto: "ProjectCode · Suite de ventas".
+    document.title = brand + ' · Suite de ventas';
 
     // Logo del sidebar — si no hay logo (caso Lite), ocultamos el <img>
     // y mostramos el nombre como texto en su lugar
@@ -190,12 +191,13 @@
       switchPriceList(activeList, { force: true });
     }
 
-    // Recargar catálogo para reflejar el cambio de modo (SpeedLogic ↔ Lite)
+    // Recargar catálogo para reflejar el cambio de modo (Projectcode ↔ Lite)
+    // (autoLoadCatalog solo vuelve a descargar si cambió el modo: corre varias veces al arrancar)
     if (typeof autoLoadCatalog === 'function') {
       autoLoadCatalog();
     }
     // Limpiar también la Lista 2 (Lago) en memoria para que no quede
-    // el catálogo SpeedLogic cargado de antes del cambio de marca.
+    // el catálogo Projectcode cargado de antes del cambio de marca.
     if (typeof S !== 'undefined' && S.catalogLago) {
       if (window._slBranding && window._slBranding.customEnabled) {
         // Modo marca genérica: vaciar Lago, cargar del localStorage si hay
@@ -239,17 +241,13 @@
   });
 
   // Admin tiene acceso garantizado aunque la BD esté vacía
-  window.SUPER_ADMINS = ['admin@ejemplo.co'];
+  window.SUPER_ADMINS = window.INSTANCIA.admins.slice();
 
   // ─── Aprobación de usuarios ──────────────────────────────────
   window._isApproved = async function(email){
     var em = (email||'').toLowerCase().trim();
     if (!em) return false;
     if (window.SUPER_ADMINS.indexOf(em) >= 0) return true;
-    try {
-      var maint = await db.collection('config').doc('maintenance').get();
-      if (maint.exists && maint.data().enabled) return false;
-    } catch(e){ /* sin reglas para config — ignorar, no bloquear */ }
     try {
       var doc = await db.collection('approved_users').doc(em).get();
       return doc.exists;
@@ -413,6 +411,12 @@
       ['sl_session_id', 'sl_api_key', 'sl_user_email', 'sl_github_pat'].forEach(function(k){
         localStorage.removeItem(k);
       });
+      // Fichas de clientes del chat (ui/ficha-cliente.js): llevan datos
+      // personales. Los comprobantes que esperan conexión se conservan: son
+      // pagos que todavía no están en la nube.
+      Object.keys(localStorage).forEach(function(k){
+        if (k.indexOf('pc_ficha:') === 0) localStorage.removeItem(k);
+      });
     } catch(e){}
 
     auth.signOut().then(function(){ location.reload(); });
@@ -454,40 +458,6 @@
       }
       var email = (user.email||'').toLowerCase().trim();
       var isAdmin = window.SUPER_ADMINS.indexOf(email) >= 0;
-      // Chequear suspensión primero (más restrictiva: solo admins y Pro pueden entrar)
-      if (!isAdmin) {
-        try {
-          var suspSnap = await db.collection('config').doc('suspended').get();
-          if (suspSnap.exists && suspSnap.data().enabled) {
-            // Verificar si es Pro — si lo es, pasa; si no, bloquear con overlay severo
-            var allowedPro = false;
-            try {
-              var udCheck = await db.collection('approved_users').doc(email).get();
-              allowedPro = udCheck.exists && udCheck.data().premium === true;
-            } catch(e){ /* sin permiso — tratar como no-Pro */ }
-            if (!allowedPro) {
-              var suspended = document.getElementById('suspendedOverlay');
-              if (suspended) suspended.style.display = 'flex';
-              if (login) login.style.display = 'none';
-              if (pending) pending.style.display = 'none';
-              return;
-            }
-          }
-        } catch(e){ /* sin reglas — ignorar */ }
-      }
-      // Chequear mantenimiento antes de validar aprobación
-      if (!isAdmin) {
-        try {
-          var maintSnap = await db.collection('config').doc('maintenance').get();
-          if (maintSnap.exists && maintSnap.data().enabled) {
-            var paused = document.getElementById('pausedOverlay');
-            if (paused) paused.style.display = 'flex';
-            if (login) login.style.display = 'none';
-            if (pending) pending.style.display = 'none';
-            return;
-          }
-        } catch(e){ /* sin reglas — ignorar */ }
-      }
       var approved = await window._isApproved(email);
       if (approved){
         // Aprobado — leer plan: Pro (premium), Lite (lite) o Basic (default)
@@ -502,10 +472,16 @@
         // y ui/admin-panel.js). Se lee para TODOS, admin incluido — a
         // diferencia de premium/lite/ia que el admin siempre tiene fijos.
         var asesorLetter = '';
+        // Rol dentro de la tienda (ui/riel.js): 'admin' (SUPER_ADMINS), 'jefe'
+        // o 'asesor'. Lo pone el admin en approved_users.rol; sin campo =
+        // asesor. Es solo para ordenar la interfaz: lo que un asesor no debe
+        // leer lo cierran las reglas de Firestore (isJefe en firestore.rules).
+        var rol = isAdmin ? 'admin' : 'asesor';
         try {
           var userDoc = await db.collection('approved_users').doc(email).get();
           if (userDoc.exists) {
             var ud = userDoc.data();
+            if (!isAdmin && (ud.rol === 'jefe' || ud.rol === 'bodega')) rol = ud.rol;
             if (!isAdmin) {
               isPremium = ud.premium === true;
               // Pro tiene prioridad sobre Lite si ambos llegaran a estar marcados
@@ -519,7 +495,9 @@
         window._slUserIsLite = isLite;
         window._slUserIaOn = iaOn;
         window._slAsesorLetter = asesorLetter;
-        // Hint para evitar flash de SpeedLogic en próximos refreshes
+        window._slUserRol = rol;
+        try { document.dispatchEvent(new CustomEvent('sl:rol', { detail: { rol: rol } })); } catch(e){}
+        // Hint para evitar flash de Projectcode en próximos refreshes
         try {
           if (isLite) localStorage.setItem('sl_was_lite', '1');
           else        localStorage.removeItem('sl_was_lite');
@@ -582,34 +560,13 @@
         if (window._mountAdminPanel) window._mountAdminPanel();
         // Montar remisiones entre sedes (todos los usuarios aprobados)
         if (window._mountRemisiones) window._mountRemisiones();
+        // Buzón de WhatsApp (aprobados no Lite; ui/whatsapp-inbox.js lo verifica)
+        if (window._mountWhatsApp) window._mountWhatsApp();
         // Sync del historial de cotizaciones a la nube (no-op para Lite)
         if (window._mountQuotesSync) window._mountQuotesSync();
         // Brief diario (F6) — el delay deja llegar los primeros snapshots
         if (window._maybeShowDailyBrief) setTimeout(function(){ window._maybeShowDailyBrief(); }, 2500);
         if (window.Tour && window.Tour.autoStart) window.Tour.autoStart();
-        // Escuchar cambios en tiempo real del modo mantenimiento
-        db.collection('config').doc('maintenance').onSnapshot(function(snap){
-          var paused = document.getElementById('pausedOverlay');
-          var isAdmin = window.SUPER_ADMINS.indexOf(email) >= 0;
-          if (!isAdmin && snap.exists && snap.data().enabled) {
-            if (paused) paused.style.display = 'flex';
-          } else {
-            if (paused) paused.style.display = 'none';
-          }
-        });
-        // Escuchar cambios en tiempo real de la suspensión del proyecto
-        // (solo admins y Pro pasan — los demás ven el overlay severo)
-        db.collection('config').doc('suspended').onSnapshot(function(snap){
-          var suspended = document.getElementById('suspendedOverlay');
-          var isAdmin = window.SUPER_ADMINS.indexOf(email) >= 0;
-          var enabled = snap.exists && snap.data().enabled;
-          if (enabled && !isAdmin && !window._slUserIsPremium) {
-            if (suspended) suspended.style.display = 'flex';
-          } else {
-            if (suspended) suspended.style.display = 'none';
-          }
-        });
-
         // ─── Sesión única por cuenta ─────────────────────────────
         // Generamos un sessionId único, lo escribimos en Firestore y en
         // localStorage. Un listener en tiempo real expulsa a este

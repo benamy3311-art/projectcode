@@ -20,14 +20,25 @@
   var _quickAddFiltered = [];
   var _quickAddActiveCat = '';
   var _quickAddHighlight = 0;
+  // Abierto desde el botón del estado vacío: si el panel Cotización está a la vista, el primer
+  // producto tiene que dibujar la hoja (notifyQuote solo regenera si ya existe #quoteDoc).
+  var _quickAddPintarCot = false;
 
   function _getQuickAddCatalogSource() {
-    return (typeof S !== 'undefined' && S.activePriceList === 'lago')
+    var lista = (typeof S !== 'undefined' && S.activePriceList === 'lago')
       ? (S.catalogLago || [])
       : (typeof CATALOG !== 'undefined' ? CATALOG : []);
+    // Productos propios guardados en Inventario (servicios, usados...). Si su código
+    // existe en el catálogo, el propio lo reemplaza, igual que en Vender.
+    var propios = (window.TiendaApp && window.TiendaApp.propiosParaCotizar) ? window.TiendaApp.propiosParaCotizar() : [];
+    if (!propios.length) return lista;
+    var codigos = {};
+    propios.forEach(function (p) { codigos[String(p.sku)] = true; });
+    return lista.filter(function (p) { return !codigos[String(p.sku)]; }).concat(propios);
   }
 
-  function openQuickAddModal() {
+  function openQuickAddModal(opts) {
+    _quickAddPintarCot = !!(opts && opts.pintarCotizacion === true);
     var ov = document.getElementById('quickAddOv');
     if (!ov) return;
 
@@ -47,6 +58,7 @@
     var ov = document.getElementById('quickAddOv');
     if (ov) ov.classList.remove('on');
     _quickAddFiltered = [];
+    _quickAddPintarCot = false;
   }
 
   function _renderQuickAddCatPills() {
@@ -69,7 +81,7 @@
     for (var j = 0; j < cats.length; j++) {
       var cat = cats[j];
       var isActive = (_quickAddActiveCat === cat);
-      h += '<button class="swap-cat-pill' + (isActive ? ' active' : '') + '" onclick="_quickAddSetCat(\'' + escFn(cat).replace(/'/g, "\\'") + '\')">' + escFn(cat) + '<span class="swap-cat-count">' + catSet[cat] + '</span></button>';
+      h += '<button class="swap-cat-pill' + (isActive ? ' active' : '') + '" onclick="_quickAddSetCat(\'' + escJsAttr(cat) + '\')">' + escFn(cat) + '<span class="swap-cat-count">' + catSet[cat] + '</span></button>';
     }
     wrap.innerHTML = h;
 
@@ -172,7 +184,7 @@
         h += '<div class="swap-row' + (idx === _quickAddHighlight ? ' swap-row-hl' : '') + '" data-qa-idx="' + idx + '" onclick="quickAddSelectProduct(' + idx + ')">';
         h += '  <div class="swap-row-main">';
         h += '    <div class="swap-row-name" title="' + escFn(pp.name) + '">' + escFn(pp.name) + '</div>';
-        h += '    <div class="swap-row-sku">' + escFn(String(pp.sku)) + '</div>';
+        h += '    <div class="swap-row-sku">' + escFn(String(pp.sku)) + (pp._propio ? ' &middot; propio' : '') + '</div>';
         h += '  </div>';
         h += '  <div class="swap-row-pricing"><span class="swap-row-price">$' + finalPrice.toLocaleString('es-CO') + '</span></div>';
         h += '  <span class="swap-row-go">' + CHEVRON + '</span>';
@@ -193,11 +205,20 @@
         price: p.price,
         qty: 1,
         _cat: p._cat || p.cat,
+        _propio: p._propio ? true : undefined,
+        iva: p._propio ? p.iva : undefined,
+        descripcion: p._propio ? p.descripcion : undefined,
         _listSource: p._listSource || (typeof S !== 'undefined' ? S.activePriceList : 'store')
       });
 
       if (added && typeof showToast === 'function') {
         showToast('Agregado: ' + p.name.slice(0, 35), 'success', null, 2000);
+      }
+      // Solo desde el botón del estado vacío y con Cotización a la vista; las demás pestañas no cambian.
+      if (added && _quickAddPintarCot) {
+        var panelQ = document.getElementById('panel-q');
+        var visible = panelQ && panelQ.style.display !== 'none' && panelQ.offsetParent !== null;
+        if (visible && !document.getElementById('quoteDoc') && typeof generateQuote === 'function') generateQuote(true);
       }
     }
   }

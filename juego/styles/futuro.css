@@ -39,7 +39,6 @@
   body.con-riel #panel-cuadre,
   body.con-riel #panel-rem,
   body.con-riel #panel-cambios { background: transparent; }
-  body.con-riel .me-pie { background: linear-gradient(to bottom, transparent, rgba(236, 237, 242, .92) 35%); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
 
   /* ── Barra: la píldora que viaja ─────────────── */
   .barra { view-transition-name: barra; }
@@ -52,8 +51,8 @@
   .barra-ind.listo { opacity: 1; }
   .barra-nav.con-ind .barra-btn.on { background: transparent; box-shadow: none; }
 
-  /* El formulario de cotizar, también de vidrio */
-  body.con-riel .sb { background: rgba(250, 251, 255, .78); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+  /* El formulario de cotizar: fondo casi opaco (sin blur sobre el scroll) */
+  body.con-riel .sb { background: rgba(250, 251, 255, .97); }
 
   /* ── Pieza de arte: la cifra que manda (panel del jefe) ── */
   .pj-kpi-arte {

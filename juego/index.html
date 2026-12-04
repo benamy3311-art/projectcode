@@ -17,10 +17,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="ProjectCode">
   <meta name="format-detection" content="telephone=no">
-  <link rel="manifest" href="manifest.webmanifest?v=1.20.0">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=1.20.0">
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=1.20.0">
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png?v=1.20.0">
+  <link rel="manifest" href="manifest.webmanifest?v=1.56.1">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=1.56.1">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=1.56.1">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png?v=1.56.1">
 
   <!-- Firebase Auth (login con Google + allowlist).
        integrity (SRI): si el CDN llegara a servir un archivo distinto, el
@@ -29,10 +29,13 @@
        curl -s URL | openssl dgst -sha384 -binary | openssl base64 -A -->
   <script>window.PC_JUEGO = true;</script>
   <script src="demo-sesion.js"></script>
-  <!-- Firebase Auth: init + login/logout + maintenance flow -->
-  <script src="infrastructure/firebase-auth.js?v=1.20.0"></script>
-  <!-- Traducción ES/FR de la interfaz (uso personal, práctica de francés). La cotización nunca se traduce. -->
-  <script src="infrastructure/i18n.js?v=1.20.0"></script>
+  <!-- Instancia (empresa) de este despliegue: Firebase y admins. Antes de firebase-auth.js -->
+  <script src="infrastructure/instancia.js?v=1.56.1"></script>
+  <!-- Firebase Auth: init + login/logout y aprobación -->
+  <script src="infrastructure/firebase-auth.js?v=1.56.1"></script>
+  <!-- Monitor de errores: lo antes posible para oír también los de arranque -->
+  <script src="domain/errores.js?v=1.56.1"></script>
+  <script src="infrastructure/monitor-errores.js?v=1.56.1"></script>
   <script>window.gtag = function () {}; window._trackAsesor = function () {};</script>
 
   <!-- Google Fonts vía <link crossorigin> (no @import): así el CSSOM del
@@ -43,44 +46,56 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800;9..40,900&family=DM+Mono:wght@400;500&display=swap">
 
-  <link rel="stylesheet" href="styles.css?v=1.20.0">
+  <link rel="stylesheet" href="styles.css?v=1.56.1">
   <!-- Capa móvil nativa (barra liquid-glass, hoja "Más", cabecera). Todo
        su estilo vive dentro de @media (max-width:768px): el escritorio no
        se ve afectado. Carga después de styles.css a propósito. -->
-  <link rel="stylesheet" href="styles/mobile-app.css?v=1.20.0">
+  <link rel="stylesheet" href="styles/mobile-app.css?v=1.56.1">
   <!-- Hoja A4 del modo Empresas (ui/empresas.js). Va aparte de styles.css
        porque es un documento con geometría propia, en mm/pt. -->
-  <link rel="stylesheet" href="styles/print-a4.css?v=1.20.0">
+  <link rel="stylesheet" href="styles/print-a4.css?v=1.56.1">
   <!-- Pantalla de aceptación de términos y lector de documentos legales
        (ui/legal.js). Aparte porque se muestra por encima de todo, incluso
        antes de que la app sea usable. -->
-  <link rel="stylesheet" href="styles/legal.css?v=1.20.0">
+  <link rel="stylesheet" href="styles/legal.css?v=1.56.1">
   <!-- Cifrado de datos de clientes (ui/cifrado.js). Sus ventanas reusan las
        clases lg-* de legal.css, por eso carga despues. -->
-  <link rel="stylesheet" href="styles/cifrado.css?v=1.20.0">
+  <link rel="stylesheet" href="styles/cifrado.css?v=1.56.1">
   <!-- Asesor IA: el chat con herramientas (ui/asesor-ia.js) -->
-  <link rel="stylesheet" href="styles/asesor-ia.css?v=1.20.0">
+  <link rel="stylesheet" href="styles/asesor-ia.css?v=1.56.1">
   <!-- Tema «gusto»: la piel nueva (REDISENO.md). Va último para pisar a los
        demás sin editarlos; quitar esta línea devuelve el aspecto anterior. -->
-  <link rel="stylesheet" href="styles/tema-gusto.css?v=1.20.0">
+  <link rel="stylesheet" href="styles/tema-gusto.css?v=1.56.1">
   <!-- Vender, Inventario y el documento de venta (TIENDA_DATOS.md) -->
-  <link rel="stylesheet" href="styles/tienda.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/tema-cristal.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/tacto.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/riel.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/panel-jefe.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/chats-pc.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/seguimiento.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/mi-empresa.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/pagos.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/ficha-cliente.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/existencias.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/buscar.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/supervisar.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/bodega.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/futuro.css?v=1.20.0">
-  <link rel="stylesheet" href="styles/acceso.css?v=1.20.0">
+  <link rel="stylesheet" href="styles/tienda.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/equipos.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/tema-cristal.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/tacto.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/riel.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/cotizar-catalogo.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/isla.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/primeros-pasos.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/arranque.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/lista-diaria.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/importar-lista.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/cierre-caja.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/panel-jefe.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/chats-pc.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/seguimiento.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/mi-empresa.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/pagos.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/pagos-venta.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/ficha-cliente.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/existencias.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/vecinos.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/propuesta.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/buscar.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/supervisar.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/bodega.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/futuro.css?v=1.56.1">
+  <link rel="stylesheet" href="styles/acceso.css?v=1.56.1">
   <style>.aviso-demo{position:fixed;z-index:99999;right:12px;bottom:12px;padding:6px 12px;border-radius:999px;background:rgba(20,21,25,.78);color:#fff;font:500 11.5px/1.2 system-ui,sans-serif;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}@media (max-width:768px){.aviso-demo{bottom:auto;top:calc(60px + env(safe-area-inset-top));right:8px;font-size:10.5px}}</style>
+  <link rel="stylesheet" href="styles/tema-marca.css?v=1.56.1">
 </head>
 
 <body>
@@ -133,13 +148,6 @@
       <button class="acc-secundario" onclick="_logout()">Cerrar sesión</button>
     </section>
   </div>
-  <div id="pausedOverlay" class="acc" style="display:none">
-    <section class="acc-tarjeta acc-sola" aria-labelledby="accPausaT">
-      <span class="acc-icono acc-icono-lavanda" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg></span>
-      <h1 id="accPausaT">Servicio en pausa</h1>
-      <p class="acc-sub">Esta herramienta está suspendida por ahora. Contacta al administrador para más información.</p>
-    </section>
-  </div>
   <!-- Sesión expulsada: alguien inició sesión con esta cuenta en otro dispositivo -->
   <div id="sessionKickedOverlay" class="acc" style="display:none">
     <section class="acc-tarjeta acc-sola" aria-labelledby="accKickT">
@@ -149,15 +157,6 @@
       <p class="acc-sub">Solo se permite una sesión activa por cuenta. Si no fuiste tú, alguien más está usando tu correo.</p>
       <button class="acc-principal" onclick="_relogin()">Iniciar sesión de nuevo</button>
     </section>
-  </div>
-
-  <!-- Overlay de proyecto suspendido — 404 genérico -->
-  <div id="suspendedOverlay" style="display:none;position:fixed;inset:0;z-index:99999;background:var(--gray-100);align-items:center;justify-content:center;padding:20px">
-    <div style="text-align:center;max-width:420px">
-      <div style="font-size:96px;font-weight:800;color:#d1d1d6;letter-spacing:-4px;line-height:1;margin-bottom:16px">404</div>
-      <div style="font-size:18px;font-weight:600;color:var(--gray-700);margin-bottom:8px">Página no encontrada</div>
-      <div style="font-size:14px;color:var(--gray-500);line-height:1.6">La página que buscas no existe o no está disponible.</div>
-    </div>
   </div>
 
   <button class="mobile-toggle" id="mobileToggle" onclick="toggleSidebar()">
@@ -173,28 +172,36 @@
        Reutiliza la navegación existente (switchTab, toggleSidebar…).
   ══════════════════════════════════════════════════════════════ -->
   <header class="mobtopbar" id="mobTopbar">
-    <div class="mtb-title" id="mtbTitle">Cotización</div>
+    <div class="mtb-title" id="mtbTitle">Chats</div>
     <div class="mtb-actions">
-      <button class="mtb-btn mtb-hist" type="button" aria-label="Historial" onclick="openHist()">
+      <button class="mtb-btn mtb-search" type="button" aria-label="Buscar cliente, producto o venta" onclick="window.Buscar && Buscar.abrir()">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>
+      </button>
+      <button class="mtb-btn mtb-only-q mtb-hist" type="button" aria-label="Historial de cotizaciones" onclick="openHist()">
         <svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
         <span class="mtb-badge" id="mtbHistBadge" style="display:none">0</span>
       </button>
-      <button class="mtb-btn" type="button" aria-label="Copiar imagen" onclick="copyImg()">
+      <button class="mtb-btn mtb-only-q" type="button" aria-label="Copiar imagen" onclick="copyImg()">
         <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/><path d="M21 15l-5-5L5 21"/></svg>
+      </button>
+      <button class="mtb-btn mtb-only-q" type="button" aria-label="Editar cotización" onclick="_mobOpenForm()">
+        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
       </button>
     </div>
   </header>
 
   <nav class="mobnav" id="mobNav" aria-label="Navegación principal">
-    <button class="mobnav-item" type="button" data-nav="q" onclick="_mobGo('q')">
-      <span class="mobnav-ico"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
-      <span class="mobnav-lbl">Cotización</span>
+    <button class="mobnav-item active" type="button" data-nav="wa" onclick="_mobGo('wa')">
+      <span class="mobnav-ico"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></span>
+      <span class="mobnav-lbl">Chats</span>
+      <span class="mobnav-badge" id="mobWaBadge" style="display:none"></span>
     </button>
-    <button class="mobnav-item" type="button" data-nav="c" onclick="_mobGo('c')">
-      <span class="mobnav-ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
-      <span class="mobnav-lbl">Catálogo</span>
+    <button class="mobnav-item" type="button" data-nav="seg" onclick="_mobGo('seg')">
+      <span class="mobnav-ico"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2"/><circle cx="12" cy="12" r="9"/></svg></span>
+      <span class="mobnav-lbl">Seguimiento</span>
+      <span class="mobnav-badge mobnav-badge-soft" id="mobSegBadge" style="display:none"></span>
     </button>
-    <button class="mobnav-item mobnav-center" type="button" data-nav="form" aria-label="Nueva cotización" onclick="_mobOpenForm()">
+    <button class="mobnav-item mobnav-center" type="button" data-nav="form" aria-label="Cotizar" onclick="_mobOpenForm()">
       <span class="mobnav-fab"><svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
       <span class="mobnav-lbl">Cotizar</span>
     </button>
@@ -205,69 +212,18 @@
     <button class="mobnav-item" type="button" data-nav="more" aria-label="Más opciones" onclick="_mobToggleSheet()">
       <span class="mobnav-ico"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></span>
       <span class="mobnav-lbl">Más</span>
-      <span class="mobnav-badge" id="mobRemBadge" style="display:none"></span>
+      <span class="mobnav-badge mobnav-badge-soft" id="mobRemBadge" style="display:none"></span>
     </button>
   </nav>
 
   <div class="mobsheet-backdrop" id="mobSheetBackdrop" onclick="_mobCloseSheet()"></div>
-  <div class="mobsheet" id="mobSheet" role="dialog" aria-modal="true" aria-label="Más opciones" aria-hidden="true">
+  <div class="mobsheet" id="mobSheet" role="dialog" aria-modal="true" aria-label="Más secciones" aria-hidden="true">
     <div class="mobsheet-grab"></div>
-    <div class="mobsheet-title">Más</div>
-    <div class="mobsheet-grid">
-      <button class="mobsheet-item" type="button" data-mirror="#tab-inv" onclick="_mobSheet('tab:inv')">
-        <svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
-        Inventario
-      </button>
-      <button class="mobsheet-item" type="button" data-mirror="#tab-i" onclick="_mobSheet('tab:i')">
-        <svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="11" y2="10"/><line x1="13" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="11" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>
-        IVA
-      </button>
-      <button class="mobsheet-item" type="button" data-mirror="#tab-cmp" onclick="_mobSheet('tab:cmp')">
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="18" rx="1"/><rect x="13" y="3" width="8" height="18" rx="1"/></svg>
-        Comparar
-      </button>
-      <button class="mobsheet-item" type="button" data-mirror="#tab-rem" onclick="_mobSheet('tab:rem')">
-        <svg viewBox="0 0 24 24"><path d="M21 8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-        Recogidas
-      </button>
-      <button class="mobsheet-item" type="button" data-mirror="#tab-cuadre" onclick="_mobSheet('tab:cuadre')">
-        <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><circle cx="17" cy="14.5" r="1.5"/></svg>
-        Cuadre
-      </button>
-      <button class="mobsheet-item" type="button" data-mirror="#tab-cambios" onclick="_mobSheet('tab:cambios')">
-        <svg viewBox="0 0 24 24"><path d="M9 2h6a1 1 0 011 1v1h1a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2h1V3a1 1 0 011-1z"/><path d="M9 12h6M9 16h4"/></svg>
-        Cambios
-      </button>
-      <button class="mobsheet-item" type="button" data-mirror="#tab-adminhub" onclick="_mobSheet('tab:adminhub')">
-        <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-        Admin
-      </button>
-      <button class="mobsheet-item" type="button" data-mirror=".pv-top button[onclick*='openHist']" onclick="_mobSheet('hist')">
-        <svg viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
-        Historial
-      </button>
-      </button>
-      <button class="mobsheet-item" type="button" onclick="_mobSheet('copy')">
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/><path d="M21 15l-5-5L5 21"/></svg>
-        Copiar
-      </button>
-      <button class="mobsheet-item" type="button" onclick="_mobSheet('pdf')">
-        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-        PDF
-      </button>
-      <button class="mobsheet-item" type="button" data-mirror="#btnLang" onclick="_mobSheet('lang')">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 010 18a15 15 0 010-18"/></svg>
-        Idioma
-      </button>
-      <button class="mobsheet-item" type="button" onclick="_mobSheet('settings')">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-        Ajustes
-      </button>
-      <button class="mobsheet-item mobsheet-danger" type="button" onclick="_mobSheet('logout')">
-        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        Salir
-      </button>
+    <div class="mobsheet-hdr">
+      <div class="mobsheet-title">Ir a</div>
+      <span class="mobsheet-rol" id="mobSheetRol"></span>
     </div>
+    <div class="mobsheet-body" id="mobSheetBody"></div>
   </div>
   <div class="cat-popup" id="catPopup"></div>
   <!-- Banner de notificación superior (reutilizable): versión nueva, lista nueva, etc. -->
@@ -538,7 +494,7 @@
              este número en cada update (y de paso package.json). Sirve también
              para verificar que el navegador cargó la última versión y no una
              copia cacheada. -->
-        <div class="sb-version" id="sbVersion" title="Versión instalada">v1.20.0</div>
+        <div class="sb-version" id="sbVersion" title="Versión instalada">v1.56.1</div>
       </div>
     </aside>
     <main class="pv">
@@ -566,13 +522,6 @@
                 <polyline points="14 2 14 8 20 8" />
                 <line x1="9" y1="15" x2="15" y2="15" />
               </svg></span> PDF</button>
-          <button class="pv-btn" id="btnLang" style="display:none" onclick="_toggleAppLang()" title="Cambiar idioma de la interfaz &middot; la cotizaci&#243;n siempre queda en espa&#241;ol">
-            <span class="ico" id="btnLangFlag"><svg viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="9" />
-                <path d="M3 12h18" />
-                <path d="M12 3a15 15 0 010 18a15 15 0 010-18" />
-              </svg></span> <span id="btnLangLbl">ES</span>
-          </button>
           <button class="gear-btn" onclick="openSettings()" title="Configuraci&#243;n"><span class="ico"
               style="vertical-align:0"><svg viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="3" />
@@ -582,7 +531,7 @@
         </div>
       </div>
       <div class="tabs">
-        <div class="tab active" id="tab-q" onclick="generateQuote(false);switchTab('q')"><span class="ico ico-sm"><svg
+        <div class="tab active" id="tab-q" onclick="switchTab('q');generateQuote(true)"><span class="ico ico-sm"><svg
               viewBox="0 0 24 24">
               <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
               <polyline points="14 2 14 8 20 8" />
@@ -1130,7 +1079,7 @@
             <!-- Controles admin -->
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
               <div style="display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--gray-200);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow-sm);user-select:none;height:fit-content">
-                <span style="font-size:12.5px;color:var(--gray-700);font-weight:500">Excluir admin@ejemplo.co</span>
+                <span style="font-size:12.5px;color:var(--gray-700);font-weight:500">Excluir administradores</span>
                 <label class="switch">
                   <input type="checkbox" id="metricsExcludeAdmin" onchange="window._toggleExcludeAdmin(this.checked)">
                   <span class="slider"></span>
@@ -1229,7 +1178,7 @@
           <h3><span class="ico"><svg viewBox="0 0 24 24">
                 <path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2" />
                 <rect x="8" y="2" width="8" height="4" rx="1" />
-              </svg></span> Historial</h3><button class="hclose" onclick="closeHist()">&times;</button>
+              </svg></span> Historial de cotizaciones</h3><button class="hclose" onclick="closeHist()">&times;</button>
         </div>
         <div class="hfilter">
           <input type="search" id="histNumFilter" oninput="renderHist()" autocomplete="off"
@@ -1318,214 +1267,89 @@
         </div>
       </div>
       <div class="toast" id="toast"></div>
-      <!-- SETTINGS PANEL -->
-      <div class="settings-panel" id="settingsPanel">
-        <div class="settings-card">
-          <div class="settings-hdr">
-            <h3>Configuraci&oacute;n</h3>
-            <button class="bclose" onclick="closeSettings()">&#215;</button>
+      <!-- Ajustes de la empresa y de la cuenta. Viven dentro de la pantalla
+           "Mi empresa" (ui/mi-empresa.js los mueve ahí): un solo lugar para
+           configurar. Los ids cfg* los leen openSettings/saveSettings. -->
+      <div id="meAjustes" class="me-ajustes" hidden>
+        <section class="me-tarjeta" aria-labelledby="meDatosT">
+          <h2 id="meDatosT">Datos de la empresa</h2>
+          <div class="me-logo">
+            <div class="me-logo-vista"><img id="logoPreviewImg" alt="Logo"><span id="logoPreviewPlaceholder">Sin logo</span></div>
+            <div class="me-logo-acc">
+              <input type="file" id="logoFileInput" accept="image/*" hidden onchange="handleLogoUpload(this)">
+              <button type="button" class="me-btn" onclick="document.getElementById('logoFileInput').click()">Subir logo</button>
+              <button type="button" class="me-btn" id="logoRemoveBtn" onclick="removeLogo()">Quitar logo</button>
+            </div>
           </div>
-          <div class="settings-body">
-            <div class="settings-section">Respuesta al tocar</div>
+            <label class="me-campo"><span>Empresa</span><input type="text" id="cfgEmpresa" placeholder="Tu empresa SAS" autocomplete="off"></label>
+            <label class="me-campo"><span>NIT</span><input type="text" id="cfgNit" placeholder="900.123.456-7" autocomplete="off"></label>
+            <label class="me-campo"><span>Tel / WhatsApp</span><input type="text" id="cfgTel" placeholder="+57 300 123 4567" autocomplete="off"></label>
+            <label class="me-campo"><span>Email</span><input type="text" id="cfgEmail" placeholder="ventas@tudominio.co" autocomplete="off"></label>
+            <label class="me-campo"><span>Dirección</span><input type="text" id="cfgDir" placeholder="Calle 123 #45-67, Bogotá" autocomplete="off"></label>
+            <label class="me-campo"><span>Hoja de facturación pre-armada (Google Sheets)</span><input type="text" id="cfgDriveSheet" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="off"></label>
+        </section>
+
+        <section class="me-tarjeta" aria-labelledby="meBancoT">
+          <h2 id="meBancoT">Cuenta bancaria</h2>
+            <label class="me-campo"><span>Banco</span><input type="text" id="cfgBanco" placeholder="Bancolombia" autocomplete="off"></label>
+            <label class="me-campo"><span>Tipo de cuenta</span><select id="cfgTipoCuenta"><option value="Ahorros">Ahorros</option><option value="Corriente">Corriente</option></select></label>
+            <label class="me-campo"><span>Número de cuenta</span><input type="text" id="cfgCuenta" placeholder="123-456789-00" autocomplete="off"></label>
+            <label class="me-campo"><span>Titular</span><input type="text" id="cfgTitular" placeholder="Tu empresa SAS" autocomplete="off"></label>
+        </section>
+
+        <section class="me-tarjeta me-ancha" id="secEmpresaSettings" aria-labelledby="meEmpT">
+          <h2 id="meEmpT">Cotización para empresas</h2>
+          <p class="me-nota me-nota-top">Vacío = se usa el texto por defecto.</p>
+          <div class="me-campos">
+            <label class="me-campo"><span>Forma de pago</span><input type="text" id="cfgEmpFormaPago" placeholder="100% anticipado · transferencia o consignación" autocomplete="off"></label>
+            <label class="me-campo"><span>Tiempo de entrega</span><input type="text" id="cfgEmpEntrega" placeholder="3 a 5 días hábiles desde la confirmación del pago" autocomplete="off"></label>
+            <label class="me-campo"><span>Envío</span><input type="text" id="cfgEmpEnvio" placeholder="No incluido · flete a cargo del comprador" autocomplete="off"></label>
+            <label class="me-campo"><span>Régimen tributario</span><input type="text" id="cfgEmpRegimen" placeholder="Responsable de IVA" autocomplete="off"></label>
+            <label class="me-campo"><span>Observaciones</span><input type="text" id="cfgEmpObservaciones" placeholder="Somos Grandes Contribuyentes de Impuestos Distritales…" autocomplete="off"></label>
+            <label class="me-campo"><span>Correo para radicar orden de compra</span><input type="text" id="cfgEmpRadicar" placeholder="Vacío = el email de la empresa" autocomplete="off"></label>
+            <label class="me-campo"><span>Nota legal</span><input type="text" id="cfgEmpNotaLegal" placeholder="Este documento es una cotización y no constituye factura de venta…" autocomplete="off"></label>
+          </div>
+        </section>
+
+        <section class="me-tarjeta" aria-labelledby="meGarT">
+          <h2 id="meGarT">Garantía por categoría</h2>
+          <p class="me-nota me-nota-top">Monitores y portátiles salen en la cotización con garantía directa del fabricante.</p>
+            <label class="me-campo"><span>Monitores</span><select id="cfgWarrantyMonitor"><option value="6 meses">6 meses</option><option value="12 meses">12 meses</option><option value="36 meses">36 meses</option></select></label>
+            <label class="me-campo"><span>Monitores Xiaomi</span><select id="cfgWarrantyMonitorXiaomi"><option value="6 meses">6 meses</option><option value="12 meses">12 meses</option><option value="36 meses">36 meses</option></select></label>
+            <label class="me-campo"><span>Portátiles</span><select id="cfgWarrantyPortatil"><option value="6 meses">6 meses</option><option value="12 meses">12 meses</option><option value="36 meses">36 meses</option></select></label>
+        </section>
+
+        <section class="me-tarjeta me-ancha" aria-labelledby="meIaT">
+          <h2 id="meIaT">Asistente IA</h2>
+          <p class="me-nota me-nota-top">Lo que el asistente sabe del negocio para responder a los clientes.</p>
+          <div class="me-campos">
+            <label class="me-campo"><span>Garantía estándar</span><input type="text" id="cfgGarantia" placeholder="12 meses por defectos de fábrica. No cubre golpes ni líquidos." autocomplete="off"></label>
+            <label class="me-campo"><span>Horarios de atención</span><input type="text" id="cfgHorarios" placeholder="Lunes a viernes 8am–6pm, sábados 9am–1pm" autocomplete="off"></label>
+            <label class="me-campo"><span>Ubicación / sede</span><input type="text" id="cfgUbicacion" placeholder="Calle 72 #15-30, Bogotá" autocomplete="off"></label>
+            <label class="me-campo"><span>Formas de pago</span><input type="text" id="cfgPagos" placeholder="Efectivo, transferencia, Nequi, Daviplata" autocomplete="off"></label>
+            <label class="me-campo"><span>Política de envíos</span><input type="text" id="cfgEnvios" placeholder="Envíos a todo Colombia por Coordinadora" autocomplete="off"></label>
+            <label class="me-campo me-campo-ancho"><span>Glosario de abreviaturas del catálogo</span><textarea id="cfgGlosario" rows="3" placeholder="SP-RED = switches Spider Red (lineales)."></textarea></label>
+            <label class="me-campo me-campo-ancho"><span>Info adicional</span><textarea id="cfgIaExtra" rows="3" placeholder="Cualquier otra cosa que el asistente deba saber."></textarea></label>
+          </div>
+        </section>
+
+        <section class="me-tarjeta me-ancha" aria-labelledby="meCuentaT">
+          <h2 id="meCuentaT">Mi cuenta</h2>
             <div class="tacto-ajuste"><span>Sonidos suaves al tocar<small>Apagados por defecto</small></span><label class="switch"><input type="checkbox" switch id="tactoSonido" onchange="TactoApp.ajustar('sonido', this.checked)"><span class="slider"></span></label></div>
             <div class="tacto-ajuste"><span>Vibración<small>En celulares Android y en los interruptores del iPhone</small></span><label class="switch"><input type="checkbox" switch id="tactoHaptica" onchange="TactoApp.ajustar('haptica', this.checked)"><span class="slider"></span></label></div>
-            <div id="secApiKey">
-            <div class="settings-section">API de Inteligencia Artificial</div>
-            <div class="field">
-              <label style="display:flex;justify-content:space-between;align-items:center">
-                <span>Google Gemini API Key</span>
-                <button onclick="window._tutorialOpenedFromQuoteText=false;document.getElementById('geminiTutorialModal').style.display='flex'"
-                  style="background:none;border:none;cursor:pointer;font-size:11px;color:#f59e0b;font-weight:600;padding:0;display:flex;align-items:center;gap:4px;letter-spacing:-0.1px">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-                  ¿Cómo obtener mi clave?
-                </button>
-              </label>
-              <div style="display:flex;gap:8px;align-items:center">
-                <input type="password" id="apiKeyInput" placeholder="AIzaSy..."
-                  style="flex:1;padding:8px 12px;border:1.5px solid var(--gray-200);border-radius:8px;font-size:13px;font-family:var(--mono)">
-                <button class="bbtn" onclick="saveApiKey()" style="padding:8px 14px;font-size:12px">Guardar</button>
-              </div>
-              <div id="apiKeyStatus" style="margin-top:6px;font-size:11px"></div>
-            </div>
-            </div>
-
-            <div class="settings-section" style="margin-top:18px">Datos de la Empresa</div>
-            <div class="field" style="margin-bottom:14px">
-              <label>Logo de la cotización</label>
-              <div style="display:flex;align-items:center;gap:12px">
-                <div id="logoPreviewWrap" style="width:88px;height:60px;border:1.5px dashed var(--gray-300);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--gray-50);flex-shrink:0">
-                  <img id="logoPreviewImg" style="max-width:84px;max-height:56px;object-fit:contain;display:none" alt="Logo">
-                  <span id="logoPreviewPlaceholder" style="font-size:10px;color:var(--gray-400);text-align:center;line-height:1.5">Sin<br>logo</span>
-                </div>
-                <div style="flex:1;display:flex;flex-direction:column;gap:6px">
-                  <input type="file" id="logoFileInput" accept="image/*" style="display:none" onchange="handleLogoUpload(this)">
-                  <button class="bbtn bbtn-ghost" onclick="document.getElementById('logoFileInput').click()" style="font-size:12px;justify-content:center">Subir logo</button>
-                  <button class="bbtn bbtn-ghost" id="logoRemoveBtn" onclick="removeLogo()" style="font-size:12px;justify-content:center;display:none;color:var(--red)">Quitar logo</button>
-                </div>
-              </div>
-              <div style="margin-top:6px;font-size:11px;color:var(--gray-400)">PNG, JPG o SVG · Aparece en el encabezado de cada cotización</div>
-            </div>
-            <div class="field"><label>Empresa</label><input type="text" id="cfgEmpresa" placeholder="Tu empresa SAS"
-                class="sfield"></div>
-            <div class="field"><label>NIT</label><input type="text" id="cfgNit" placeholder="900.123.456-7"
-                class="sfield"></div>
-            <div class="field"><label>Tel / WhatsApp</label><input type="text" id="cfgTel" placeholder="+57 300 123 4567"
-                class="sfield"></div>
-            <div class="field"><label>Email</label><input type="text" id="cfgEmail" placeholder="ventas@tudominio.co"
-                class="sfield"></div>
-            <div class="field"><label>Direcci&oacute;n</label><input type="text" id="cfgDir"
-                placeholder="Calle 123 #45-67, Bogot&aacute;" class="sfield"></div>
-            <!-- Hoja de Google con la facturación pre-armada de equipos (panel "Drive
-                 pre-armado" en Facturar). Antes venía quemada la hoja interna de un
-                 cliente anterior; ahora cada empresa pone la suya, o queda vacía. -->
-            <div class="field"><label>Hoja de facturaci&oacute;n pre-armada (Google Sheets)</label><input type="text" id="cfgDriveSheet"
-                placeholder="https://docs.google.com/spreadsheets/d/..." class="sfield"></div>
-
-            <div class="settings-section" style="margin-top:18px">Garant&iacute;as por categor&iacute;a</div>
-            <div class="cap" style="margin-bottom:10px;line-height:1.5">Monitores y port&aacute;tiles se marcan autom&aacute;ticamente en la cotizaci&oacute;n como garant&iacute;a "directamente con el fabricante". Aj&uacute;stalos aqu&iacute; si cambian las pol&iacute;ticas de marca.</div>
-            <div class="field"><label>Monitores</label>
-              <select id="cfgWarrantyMonitor" class="sfield">
-                <option value="6 meses">6 meses</option>
-                <option value="12 meses">12 meses</option>
-                <option value="36 meses">36 meses</option>
-              </select>
-            </div>
-            <div class="field"><label>Monitores Xiaomi</label>
-              <select id="cfgWarrantyMonitorXiaomi" class="sfield">
-                <option value="6 meses">6 meses</option>
-                <option value="12 meses">12 meses</option>
-                <option value="36 meses">36 meses</option>
-              </select>
-            </div>
-            <div class="field"><label>Port&aacute;tiles</label>
-              <select id="cfgWarrantyPortatil" class="sfield">
-                <option value="6 meses">6 meses</option>
-                <option value="12 meses">12 meses</option>
-                <option value="36 meses">36 meses</option>
-              </select>
-            </div>
-
-            <div class="settings-section" style="margin-top:18px">Datos Bancarios</div>
-            <div class="field"><label>Banco</label><input type="text" id="cfgBanco" placeholder="Bancolombia"
-                class="sfield"></div>
-            <div class="field"><label>Tipo de cuenta</label>
-              <select id="cfgTipoCuenta" class="sfield">
-                <option value="Ahorros">Ahorros</option>
-                <option value="Corriente">Corriente</option>
-              </select>
-            </div>
-            <div class="field"><label>N&uacute;mero de cuenta</label><input type="text" id="cfgCuenta"
-                placeholder="123-456789-00" class="sfield"></div>
-            <div class="field"><label>Titular</label><input type="text" id="cfgTitular" placeholder="Tu empresa SAS"
-                class="sfield"></div>
-            <!-- Textos del documento A4 del modo Empresas (ui/empresas.js).
-                 Van aqu&iacute; y no quemados en el c&oacute;digo porque las
-                 condiciones comerciales cambian sin avisar. Vac&iacute;o = se usa
-                 el texto por defecto de empresaDefaults(). -->
-            <div id="secEmpresaSettings">
-              <div class="settings-section" style="margin-top:18px">Cotizaci&oacute;n para empresas</div>
-              <div class="cap" style="margin-bottom:10px;line-height:1.5">Textos del PDF corporativo (modo
-                &laquo;Empresas&raquo;). Si dejas un campo vac&iacute;o se usa el texto por defecto.</div>
-              <div class="field"><label>Forma de pago</label><input type="text" id="cfgEmpFormaPago"
-                  placeholder="100% anticipado &middot; transferencia o consignaci&oacute;n" class="sfield"></div>
-              <div class="field"><label>Tiempo de entrega</label><input type="text" id="cfgEmpEntrega"
-                  placeholder="3 a 5 d&iacute;as h&aacute;biles desde la confirmaci&oacute;n del pago" class="sfield"></div>
-              <div class="field"><label>Env&iacute;o</label><input type="text" id="cfgEmpEnvio"
-                  placeholder="No incluido &middot; flete a cargo del comprador" class="sfield"></div>
-              <div class="field"><label>R&eacute;gimen tributario</label><input type="text" id="cfgEmpRegimen"
-                  placeholder="Responsable de IVA" class="sfield"></div>
-              <div class="field"><label>Observaciones</label><input type="text" id="cfgEmpObservaciones"
-                  placeholder="Somos Grandes Contribuyentes de Impuestos Distritales&hellip;" class="sfield"></div>
-              <div class="field"><label>Correo para radicar orden de compra</label><input type="text" id="cfgEmpRadicar"
-                  placeholder="Si lo dejas vac&iacute;o se usa el email de la empresa" class="sfield"></div>
-              <div class="field"><label>Nota legal</label><input type="text" id="cfgEmpNotaLegal"
-                  placeholder="Este documento es una cotizaci&oacute;n y no constituye factura de venta&hellip;"
-                  class="sfield"></div>
-            </div>
-
-            <div class="settings-section" style="margin-top:18px">Asistente IA — Parámetros</div>
-            <div class="cap" style="margin-bottom:10px;line-height:1.5">El asistente usa esta info para responder preguntas de clientes sobre garantías, horarios, ubicación, etc.</div>
-            <div class="field"><label>Garantía estándar</label><input type="text" id="cfgGarantia" placeholder="Ej: 12 meses por defectos de fábrica. No cubre golpes ni líquidos." class="sfield"></div>
-            <div class="field"><label>Horarios de atención</label><input type="text" id="cfgHorarios" placeholder="Ej: Lunes a viernes 8am–6pm, sábados 9am–1pm" class="sfield"></div>
-            <div class="field"><label>Ubicación / Sede</label><input type="text" id="cfgUbicacion" placeholder="Ej: Calle 72 #15-30, Bogotá. También atendemos por WhatsApp." class="sfield"></div>
-            <div class="field"><label>Formas de pago</label><input type="text" id="cfgPagos" placeholder="Ej: Efectivo, transferencia, Nequi, Daviplata. No manejamos cuotas." class="sfield"></div>
-            <div class="field"><label>Política de envíos</label><input type="text" id="cfgEnvios" placeholder="Ej: Envíos a todo Colombia por Coordinadora. Bogotá mismo día." class="sfield"></div>
-            <div class="field"><label>Glosario de abreviaturas del catálogo</label><textarea id="cfgGlosario" rows="3" class="sfield" placeholder="Ej: SP-RED = switches Spider Red (lineales, silenciosos). SP-BLUE = switches Spider Blue (clicky, táctiles). SW-RED = switches Red (lineales). MEC = teclado mecánico. R G B = iluminación RGB." style="resize:vertical"></textarea></div>
-            <div class="field"><label>Info adicional para la IA</label><textarea id="cfgIaExtra" rows="2" class="sfield" placeholder="Cualquier otra info que el asistente deba saber sobre tu negocio..." style="resize:vertical"></textarea></div>
-
-            <div class="settings-section" style="margin-top:18px">Tutorial</div>
-            <button class="bbtn bbtn-ghost" onclick="closeSettings();setTimeout(function(){Tour.start()},300)"
-              style="width:100%;justify-content:center">
-              &#9432; Ver tutorial de inicio
-            </button>
-
-            <!-- Documentos legales y consentimiento de anal&iacute;tica (ui/legal.js).
-                 Tienen que estar accesibles siempre, no solo al aceptarlos: la
-                 ley exige poder consultar la pol&iacute;tica y revocar el permiso
-                 en cualquier momento. -->
-            <div id="secLegalSettings">
-              <div class="settings-section" style="margin-top:18px">Legal y privacidad</div>
-              <div class="cap" style="margin-bottom:10px;line-height:1.5">T&eacute;rminos de uso, tratamiento de datos
-                personales y aviso de propiedad intelectual. Desde ah&iacute; tambi&eacute;n puedes activar o
-                revocar el permiso de anal&iacute;tica.</div>
-              <button class="bbtn bbtn-ghost" onclick="closeSettings();setTimeout(function(){window.Legal&&Legal.open('terminos')},300)"
-                style="width:100%;justify-content:center">
-                Ver documentos legales
-              </button>
-            </div>
-
-            <!-- Cifrado de datos de clientes: ui/cifrado.js pinta esta secci&oacute;n
-                 seg&uacute;n el estado (apagado / activo / sin llave en este dispositivo). -->
-            <div id="secCifrado" style="display:none"></div>
-
-            <!-- Administración del sistema — visible solo para el super admin -->
-            <div id="secAdminSettings" style="display:none">
-              <div class="settings-section" style="margin-top:20px">Administración del sistema</div>
-
-              <div class="settings-admin-row">
-                <div>
-                  <div class="settings-admin-row-title">Modo mantenimiento</div>
-                  <div class="settings-admin-row-desc">Bloquea el acceso a todos excepto al administrador.</div>
-                </div>
-                <button id="btnMaintenance" onclick="_toggleMaintenance()" class="settings-admin-btn">Cargando…</button>
-              </div>
-
-              <div class="settings-admin-row">
-                <div>
-                  <div class="settings-admin-row-title">Suspender proyecto</div>
-                  <div class="settings-admin-row-desc">Bloquea el acceso a todos excepto a administradores y usuarios Pro.</div>
-                </div>
-                <button id="btnSuspended" onclick="_toggleSuspended()" class="settings-admin-btn">Cargando…</button>
-              </div>
-
-              <div class="settings-admin-row">
-                <div>
-                  <div class="settings-admin-row-title">Marca personalizada</div>
-                  <div class="settings-admin-row-desc">Cambia la app a la marca ProjectCode para todos los usuarios.</div>
-                </div>
-                <button id="btnBrandingToggle" onclick="_toggleBrandingEnabled()" class="settings-admin-btn">Cargando…</button>
-              </div>
-
-              <div class="settings-admin-row" style="flex-direction:column;align-items:stretch;gap:10px">
-                <div>
-                  <div class="settings-admin-row-title">Anuncios de persuasión (Lite)</div>
-                  <div class="settings-admin-row-desc">Dispara el pop-up de upgrade a todos los asesores Lite en tiempo real, o pruébalo localmente.</div>
-                </div>
-                <div style="display:flex;gap:8px">
-                  <button onclick="if(typeof _triggerLiteAdPopup==='function')_triggerLiteAdPopup(true)" class="settings-admin-btn" style="flex:1">Probar local</button>
-                  <button onclick="if(typeof _triggerLiteAdAll==='function')_triggerLiteAdAll()" class="settings-admin-btn settings-admin-btn-accent" style="flex:1">Disparar a todos</button>
-                </div>
-              </div>
-            </div>
+          <div id="secApiKey" class="me-campo-api">
+            <label class="me-campo"><span>Google Gemini API Key <button type="button" class="me-enlace" onclick="window._tutorialOpenedFromQuoteText=false;document.getElementById('geminiTutorialModal').style.display='flex'">¿Cómo obtener mi clave?</button></span>
+              <span class="me-fila"><input type="password" id="apiKeyInput" placeholder="AIzaSy..." autocomplete="off"><button type="button" class="me-btn" onclick="saveApiKey()">Guardar</button></span></label>
+            <div id="apiKeyStatus" class="me-nota"></div>
           </div>
-          <div class="settings-foot">
-            <button class="bbtn bbtn-ghost" onclick="closeSettings()">Cancelar</button>
-            <button class="bbtn bbtn-primary" onclick="saveSettings()">Guardar configuraci&oacute;n</button>
+          <div class="me-acciones">
+            <button type="button" class="me-btn" onclick="closeSettings();setTimeout(function(){Tour.start()},300)">Ver tutorial de inicio</button>
+            <span id="secLegalSettings"><button type="button" class="me-btn" onclick="closeSettings();setTimeout(function(){window.Legal&&Legal.open('terminos')},300)">Términos y privacidad</button></span>
           </div>
-        </div>
+          <!-- ui/cifrado.js pinta aquí según el estado (apagado / activo / sin llave). -->
+          <div id="secCifrado" style="display:none"></div>
+        </section>
       </div>
-
-
 
       <!-- MODAL RESPUESTA IA CLIENTE -->
       <div class="scan-ov" id="clientAnswerOv">
@@ -1778,49 +1602,61 @@
           </div>
         </div>
       </div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
-        integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"
-        onerror="window._html2canvasMissing=true"></script>
+      <!-- html2canvas y pdf.js (CDN, con su integrity) ya no van aquí: los baja
+           infrastructure/carga-diferida.js al usarlos (html2canvas también en
+           segundo plano unos segundos después del arranque). -->
       <!-- SheetJS (xlsx 0.18.5) se quitó: nada en la app lo usaba y esa versión
            tiene fallas conocidas al leer archivos (CVE-2023-30533, CVE-2024-22363).
            Si se vuelve a necesitar, usar 0.20.2 o superior. -->
 
       <!-- Hexagonal Architecture (load order = dependency order) -->
-      <script src="domain/empresa.js?v=1.20.0"></script>
-      <script src="domain/envio.js?v=1.20.0"></script>
-      <script src="domain/domain.js?v=1.20.0"></script>
-      <script src="domain/agent-tools.js?v=1.20.0"></script>
-      <script src="domain/whatsapp.js?v=1.20.0"></script>
-      <script src="domain/tienda.js?v=1.20.0"></script>
-      <script src="domain/extraer-datos.js?v=1.20.0"></script>
-      <script src="domain/comprobante.js?v=1.20.0"></script>
-      <script src="domain/historia-cliente.js?v=1.20.0"></script>
-      <script src="domain/detectar-productos.js?v=1.20.0"></script>
-      <!-- QR de cotización: generar (imprimir) y leer (Escanear cotización) -->
-      <script src="infrastructure/vendor/qrcode-generator.js?v=1.20.0"></script>
-      <script src="infrastructure/vendor/jsqr.js?v=1.20.0"></script>
-      <script src="infrastructure/quote-qr.js?v=1.20.0"></script>
-      <script src="infrastructure/storage.js?v=1.20.0"></script>
-      <script src="infrastructure/empresa-config.js?v=1.20.0"></script>
-      <script src="infrastructure/clientes-nube.js?v=1.20.0"></script>
-      <script src="infrastructure/comprobantes.js?v=1.20.0"></script>
-      <script src="infrastructure/ai-provider.js?v=1.20.0"></script>
-      <script src="application/state.js?v=1.20.0"></script>
-      <script src="application/templates.js?v=1.20.0"></script>
-      <script src="application/services.js?v=1.20.0"></script>
-      <script src="ui/ui.js?v=1.20.0"></script>
+      <script src="domain/empresa.js?v=1.56.1"></script>
+      <script src="domain/envio.js?v=1.56.1"></script>
+      <script src="domain/asesor.js?v=1.56.1"></script>
+      <script src="domain/piloto.js?v=1.56.1"></script>
+      <script src="domain/fotos-productos.js?v=1.56.1"></script>
+      <script src="domain/domain.js?v=1.56.1"></script>
+      <script src="domain/agent-tools.js?v=1.56.1"></script>
+      <script src="domain/whatsapp.js?v=1.56.1"></script>
+      <script src="domain/bandeja.js?v=1.56.1"></script>
+      <script src="domain/respuestas.js?v=1.56.1"></script>
+      <script src="domain/tienda.js?v=1.56.1"></script>
+      <script src="domain/equipos.js?v=1.56.1"></script>
+      <script src="domain/exportar-tienda.js?v=1.56.1"></script>
+      <script src="domain/extraer-datos.js?v=1.56.1"></script>
+      <script src="domain/comprobante.js?v=1.56.1"></script>
+      <script src="domain/historia-cliente.js?v=1.56.1"></script>
+      <script src="domain/detectar-productos.js?v=1.56.1"></script>
+      <script src="domain/preparar-venta.js?v=1.56.1"></script>
+      <!-- Carga bajo demanda de lo que no hace falta al abrir (lector de QR,
+           importadores, Cierre de caja, Errores, admin, tour). Los reemplazos
+           que la piden están en ui/diferidos.js. -->
+      <script src="infrastructure/carga-diferida.js?v=1.56.1"></script>
+      <!-- QR de cotización: generar (imprimir, se necesita al dibujar la
+           cotización). El lector vendor/jsqr.js se baja al escanear. -->
+      <script src="infrastructure/vendor/qrcode-generator.js?v=1.56.1"></script>
+      <script src="infrastructure/quote-qr.js?v=1.56.1"></script>
+      <script src="infrastructure/storage.js?v=1.56.1"></script>
+      <script src="infrastructure/empresa-config.js?v=1.56.1"></script>
+      <script src="infrastructure/clientes-nube.js?v=1.56.1"></script>
+      <script src="infrastructure/comprobantes.js?v=1.56.1"></script>
+      <script src="infrastructure/ai-provider.js?v=1.56.1"></script>
+      <script src="application/state.js?v=1.56.1"></script>
+      <script src="application/templates.js?v=1.56.1"></script>
+      <script src="application/services.js?v=1.56.1"></script>
+      <script src="ui/ui.js?v=1.56.1"></script>
       <!-- Actualizar cotización: buscar por número y reabrir con precios de hoy -->
-      <script src="ui/quote-update.js?v=1.20.0"></script>
+      <script src="ui/quote-update.js?v=1.56.1"></script>
       <!-- Navegación móvil nativa (barra liquid-glass + hoja "Más"). Debe
            cargar tras ui.js para poder envolver switchTab(). -->
-      <script src="ui/mobile-nav.js?v=1.20.0"></script>
-      <script src="ui/tour.js?v=1.20.0"></script>
-      <script>/* Tour.autoStart() se llama desde firebase-auth.js después del login aprobado */</script>
-      <!-- BETA: Catalog JSON Importer -->
-      <link rel="stylesheet" href="styles/catalog-importer.css">
-      <script src="application/catalog-importer.js?v=1.20.0"></script>
-      <script src="infrastructure/github-upload.js?v=1.20.0"></script>
-      <script src="ui/catalog-importer-ui.js?v=1.20.0"></script>
+      <script src="ui/mobile-nav.js?v=1.56.1"></script>
+      <!-- Reemplazos de los módulos diferidos (tour, importadores, admin,
+           Cierre de caja, Errores). Tras ui.js: envuelve switchTab(). -->
+      <script src="ui/diferidos.js?v=1.56.1"></script>
+      <!-- Catalog JSON Importer: el parser lo usa la carga del catálogo; la
+           ventana (ui/catalog-importer-ui.js) es diferida. -->
+      <script src="application/catalog-importer.js?v=1.56.1"></script>
+      <script src="infrastructure/github-upload.js?v=1.56.1"></script>
 
       <!-- Modal de bienvenida — pide el nombre del asesor una sola vez -->
       <!-- Modal tutorial API Key Gemini — solo visible para premium -->
@@ -1999,12 +1835,10 @@
       </div>
 
 
-      <!-- integrity = hash oficial publicado por cdnjs para esta versión -->
-      <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
-        integrity="sha512-q+4liFwdPC/bNdhUpZx6aXDx/h77yEQtn4I1slHydcbZK34nLaR3cAeYSJshoxIOq3mjEf7xJE8YWIUHMn+oCQ==" crossorigin="anonymous"></script>
+      <!-- Parser de PDF del admin. pdf.js es diferido: lo baja
+           CargaDiferida.modulo('pdfjs') al parsear (con su integrity y su worker). -->
       <script>
       (function(){
-        if(typeof pdfjsLib!=='undefined') pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
         const ge=id=>document.getElementById(id);
         let pdfFile=null,pdfProducts=[],pdfCatalog=null;
 
@@ -2212,7 +2046,7 @@
           let ci=0;
           for(const a of anchors){
             while(ci<cats.length&&cats[ci].idx<a.idx){curCat=cats[ci].name;ci++;}
-            const cat=curCat;
+            a.cat=curCat;
 
             // Borde derecho de la celda. OJO: una misma página MEZCLA tarjetas
             // de media hoja con tarjetas de ancho completo (medido 27/08: la
@@ -2223,8 +2057,9 @@
             let cellRight=Infinity;
             for(const b of anchors){
               if(b.col<=a.col)continue;
-              if(Math.abs(b.y-a.y)<=NF_WRAP_TOL)cellRight=Math.min(cellRight,b.x);
+              if(Math.abs(b.y-a.y)<=14)cellRight=Math.min(cellRight,b.x);
             }
+            a.cellRight=cellRight;
 
             // Precio: el "$…" más cercano a la derecha DENTRO de la celda y en la
             // misma fila. Se busca por texto y no por x porque va alineado a la
@@ -2243,34 +2078,99 @@
               const n=parseInt(items[priceIdx].text.replace(/[^\d]/g,''),10);
               if(!isNaN(n)&&n>0)price=n;
             }
-
-            // Nombre: los 1-2 renglones que quedan en la celda, entre el SKU y el
-            // precio, pegados a esta y.
-            const nameIts=[];
-            for(let j=0;j<items.length;j++){
-              if(used[j]||items[j].x<=a.x||items[j].x>=priceX)continue;
-              if(Math.abs(items[j].y-a.y)>NF_WRAP_TOL)continue;
-              if((items[j].h||0)>=NF_CAT_H)continue;   // es texto de encabezado, no del producto
-              nameIts.push({j,it:items[j]});
-            }
-            nameIts.sort((p,q)=>p.it.y-q.it.y||p.it.x-q.it.x);
-            let name='';
-            for(const n of nameIts){
-              used[n.j]=true;
-              name=nfJoin(name,n.it.text);
-            }
-            name=name.replace(/\s+/g,' ').trim();
-
-            if(!name||!price)continue;
-            prods.push({sku:a.sku,name,category:cat||'SIN CATEGORÍA',price});
+            a.price=price;
+            a.priceX=priceX;
+            a.nameIts=[];
           }
-          return{products:prods,cat:curCat};
+
+          // Pasada 1: renglones pegados a la y del SKU (1-2 renglones centrados).
+          for(const a of anchors){
+            for(let j=0;j<items.length;j++){
+              if(used[j]||items[j].x<=a.x||items[j].x>=a.priceX)continue;
+              if(Math.abs(items[j].y-a.y)>NF_WRAP_TOL)continue;
+              if((items[j].h||0)>=NF_CAT_H)continue;
+              used[j]=true;
+              a.nameIts.push({j,it:items[j]});
+            }
+          }
+
+          function cruzaEncabezado(a,itY){
+            const lo=Math.min(a.y,itY),hi=Math.max(a.y,itY);
+            for(const c of counters){
+              if(c.y>lo+1&&c.y<hi-1&&c.x>a.x-NF_COL_TOL)return true;
+            }
+            return false;
+          }
+
+          // Pasada 1.5: tarjetas centradas de 3 renglones (renglón superior a ~9-11pt
+          // por encima del SKU, más cerca de esta tarjeta que de la anterior).
+          const byY=anchors.slice().sort((p,q)=>p.y-q.y||p.col-q.col);
+          for(const a of byY){
+            let prevY=-Infinity;
+            for(const b of byY){
+              if(b===a||b.y>=a.y-NF_ROW_TOL)continue;
+              if(b.col===a.col||(b.x<a.priceX&&a.x<b.priceX))prevY=Math.max(prevY,b.y);
+            }
+            for(let j=0;j<items.length;j++){
+              const it=items[j];
+              if(used[j]||it.x<=a.x||it.x>=a.priceX||(it.h||0)>=NF_CAT_H)continue;
+              const dy=a.y-it.y;
+              if(dy<=NF_WRAP_TOL||dy>11.5)continue;
+              if(it.y-prevY<=dy+1||cruzaEncabezado(a,it.y))continue;
+              used[j]=true;
+              a.nameIts.push({j,it});
+            }
+          }
+
+          // Pasada 2: renglones adicionales encadenados (especificaciones en 3-4
+          // renglones o tarjetas alineadas arriba donde las specs caen debajo de a.y).
+          const NF_LINE_STEP=11.8;
+          for(const a of byY){
+            let minY=a.y-18,maxY=a.y+28;
+            for(const b of byY){
+              if(b===a)continue;
+              if(!(b.col===a.col||(b.x<a.priceX&&a.x<b.priceX)))continue;
+              if(b.y<a.y-NF_ROW_TOL){
+                const bBot=b.nameIts.reduce((m,n)=>Math.max(m,n.it.y),b.y);
+                minY=Math.max(minY,(b.y+a.y)/2,bBot+6);
+              }else if(b.y>a.y+NF_ROW_TOL){
+                const bTop=b.nameIts.reduce((m,n)=>Math.min(m,n.it.y),b.y);
+                maxY=Math.min(maxY,bTop-6);
+              }
+            }
+            const cands=[];
+            for(let j=0;j<items.length;j++){
+              const it=items[j];
+              if(used[j]||it.x<=a.x||it.x>=a.priceX||(it.h||0)>=NF_CAT_H)continue;
+              if(it.y<minY||it.y>maxY||cruzaEncabezado(a,it.y))continue;
+              cands.push({j,it});
+            }
+            if(!cands.length)continue;
+            let topY=a.nameIts.reduce((m,n)=>Math.min(m,n.it.y),a.y);
+            let botY=a.nameIts.reduce((m,n)=>Math.max(m,n.it.y),a.y);
+            cands.filter(c=>c.it.y<topY).sort((p,q)=>q.it.y-p.it.y).forEach(c=>{
+              if(topY-c.it.y<=NF_LINE_STEP){used[c.j]=true;a.nameIts.push(c);topY=Math.min(topY,c.it.y);}
+            });
+            cands.filter(c=>!used[c.j]&&c.it.y>botY).sort((p,q)=>p.it.y-q.it.y).forEach(c=>{
+              if(c.it.y-botY<=NF_LINE_STEP){used[c.j]=true;a.nameIts.push(c);botY=Math.max(botY,c.it.y);}
+            });
+          }
+
+          for(const a of anchors){
+            a.nameIts.sort((p,q)=>p.it.y-q.it.y||p.it.x-q.it.x);
+            let name='';
+            for(const n of a.nameIts)name=nfJoin(name,n.it.text);
+            name=name.replace(/\s+/g,' ').trim();
+            if(!name||!a.price)continue;
+            prods.push({sku:a.sku,name,category:a.cat||'SIN CATEGORÍA',price:a.price});
+          }
+          return{products:prods,cat:curCat,catsCount:cats.length};
         }
 
         function processPage(rawItems,leftCat,rightCat,cols){
           if(isNewFormatPage(rawItems)){
             const r=processPageNew(rawItems,leftCat,cols&&cols.length?cols:nfSkuColumns(rawItems));
-            return{products:r.products,leftCat:r.cat,rightCat:rightCat};
+            return{products:r.products,leftCat:r.cat,rightCat:rightCat,catsCount:r.catsCount||0};
           }
           return processPageLegacy(rawItems,leftCat,rightCat);
         }
@@ -2368,6 +2268,59 @@
           if(autoMode){ window.pdfParse(); }
         };
 
+        // Lector de la lista de Speed, sin pantalla: lo usa el Parser PDF (abajo) y
+        // "Subir lista" (ui/importar-lista-ui.js) cuando reconoce esta lista. Ahí
+        // junta los renglones de los PC armados, que el importador general parte.
+        // Devuelve { productos, declaraTotal, paginas }.
+        window.pdfLeerLista=async function(buf,prog){
+            prog=prog||function(){};
+            if(typeof pdfjsLib==='undefined'&&window.CargaDiferida) await CargaDiferida.modulo('pdfjs');
+              const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;
+              const np=pdf.numPages;
+              console.log('[PDF Parser] Páginas totales:', np, '| Tamaño:', (buf.byteLength/1024).toFixed(1)+'KB');
+              // Primera pasada: leer el texto de todas las páginas. Segunda: parsear.
+              // Se separa porque las columnas del formato nuevo hay que deducirlas
+              // sobre el documento COMPLETO: página por página salen inestables
+              // (medido 27/08: la pág. 1 daba x=301 y la pág. 3 x=317 para la misma
+              // columna), y esa diferencia bastaba para asignar mal las categorías.
+              const pages=[];
+              // La portada dice "N productos · M categorías · Actualizada el …".
+              // Ese N es la única referencia externa de cuántos productos DEBERÍA
+              // haber, y es lo que permite cazar un parseo que salió corto sin que
+              // se note (el 27/08 se publicaron 237 de 817: todos con precio y
+              // categoría válidos, así que las otras dos rejas lo dejaron pasar).
+              let declaraTotal=null;
+              for(let p=1;p<=np;p++){
+                prog(Math.round(p/np*70),`Página ${p} de ${np}...`);
+                const page=await pdf.getPage(p);const vp=page.getViewport({scale:1});const tc=await page.getTextContent();
+                const items=tc.items.filter(i=>i.str.trim()).map(i=>({text:i.str.trim(),x:i.transform[4],y:vp.height-i.transform[5],h:i.height}));
+                if(!items.length){console.warn('[PDF Parser] Pág',p,': 0 items de texto (¿página vacía o imagen?)');continue;}
+                if(declaraTotal===null){
+                  for(const it of items){
+                    // "817 productos · 54 categorías…" (con texto detrás), para no
+                    // confundirlo con los contadores de sección ("17 productos").
+                    const m=/^(\d+)\s+productos\s+\S/.exec(it.text);
+                    if(m){declaraTotal=+m[1];break;}
+                  }
+                }
+                pages.push(items);
+              }
+              if(declaraTotal)console.log('[PDF Parser] La portada declara',declaraTotal,'productos');
+              const docCols=nfSkuColumns([].concat.apply([],pages));
+              console.log('[PDF Parser] Columnas del documento:',docCols);
+              const all=[];let leftCat=null,rightCat=null,totalCats=0;
+              for(let p=0;p<pages.length;p++){
+                prog(70+Math.round((p+1)/pages.length*20),`Procesando ${p+1} de ${pages.length}...`);
+                const items=pages[p];
+                const r=processPage(items,leftCat,rightCat,docCols);leftCat=r.leftCat;rightCat=r.rightCat;totalCats+=(r.catsCount||0);
+                all.push(...r.products);
+                if(p<3||r.products.length===0) console.log('[PDF Parser] Pág',p+1,':',items.length,'items →',r.products.length,'productos | catL:',r.leftCat,'| sample:',items.slice(0,6).map(i=>i.text));
+              }
+              prog(100,'Deduplicando...');
+              const map=new Map();
+              for(const p of all){const e=map.get(p.sku);if(!e){map.set(p.sku,p);continue;}if(p.price&&!e.price){map.set(p.sku,p);continue;}if(!p.price&&e.price)continue;if(p.name.length>e.name.length)map.set(p.sku,p);}
+              return {productos:[...map.values()],declaraTotal:declaraTotal,conCategorias:totalCats>0,paginas:np};
+        };
         window.pdfParse=async function(){
           if(!pdfFile)return;
           const btn=ge('pdfBtnParse');btn.disabled=true;btn.innerHTML='<span style="opacity:.6">Parseando...</span>';
@@ -2375,56 +2328,15 @@
           try{
             const t0=performance.now();
             const buf=await pdfFile.arrayBuffer();
+            if(typeof pdfjsLib==='undefined'&&window.CargaDiferida) await CargaDiferida.modulo('pdfjs');
             // isEvalSupported:false cierra CVE-2024-4367 (un PDF malicioso con una
             // fuente manipulada ejecutaba JavaScript) en esta versión de pdf.js.
             // Hoy solo se extrae texto, pero los PDF de proveedores llegan por
             // correo y WhatsApp: no se depende de eso.
-            const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;
-            const np=pdf.numPages;
-            console.log('[PDF Parser] Páginas totales:', np, '| Archivo:', pdfFile.name, '| Tamaño:', (pdfFile.size/1024).toFixed(1)+'KB');
-            // Primera pasada: leer el texto de todas las páginas. Segunda: parsear.
-            // Se separa porque las columnas del formato nuevo hay que deducirlas
-            // sobre el documento COMPLETO: página por página salen inestables
-            // (medido 27/08: la pág. 1 daba x=301 y la pág. 3 x=317 para la misma
-            // columna), y esa diferencia bastaba para asignar mal las categorías.
-            const pages=[];
-            // La portada dice "N productos · M categorías · Actualizada el …".
-            // Ese N es la única referencia externa de cuántos productos DEBERÍA
-            // haber, y es lo que permite cazar un parseo que salió corto sin que
-            // se note (el 27/08 se publicaron 237 de 817: todos con precio y
-            // categoría válidos, así que las otras dos rejas lo dejaron pasar).
-            let declaraTotal=null;
-            for(let p=1;p<=np;p++){
-              setProg(Math.round(p/np*70),`Página ${p} de ${np}...`);
-              const page=await pdf.getPage(p);const vp=page.getViewport({scale:1});const tc=await page.getTextContent();
-              const items=tc.items.filter(i=>i.str.trim()).map(i=>({text:i.str.trim(),x:i.transform[4],y:vp.height-i.transform[5],h:i.height}));
-              if(!items.length){console.warn('[PDF Parser] Pág',p,': 0 items de texto (¿página vacía o imagen?)');continue;}
-              if(declaraTotal===null){
-                for(const it of items){
-                  // "817 productos · 54 categorías…" (con texto detrás), para no
-                  // confundirlo con los contadores de sección ("17 productos").
-                  const m=/^(\d+)\s+productos\s+\S/.exec(it.text);
-                  if(m){declaraTotal=+m[1];break;}
-                }
-              }
-              pages.push(items);
-            }
+            const r0=await window.pdfLeerLista(buf,setProg);
+            const np=r0.paginas,declaraTotal=r0.declaraTotal;
             window.pdfDeclaredTotal=declaraTotal;
-            if(declaraTotal)console.log('[PDF Parser] La portada declara',declaraTotal,'productos');
-            const docCols=nfSkuColumns([].concat.apply([],pages));
-            console.log('[PDF Parser] Columnas del documento:',docCols);
-            const all=[];let leftCat=null,rightCat=null;
-            for(let p=0;p<pages.length;p++){
-              setProg(70+Math.round((p+1)/pages.length*20),`Procesando ${p+1} de ${pages.length}...`);
-              const items=pages[p];
-              const r=processPage(items,leftCat,rightCat,docCols);leftCat=r.leftCat;rightCat=r.rightCat;
-              all.push(...r.products);
-              if(p<3||r.products.length===0) console.log('[PDF Parser] Pág',p+1,':',items.length,'items →',r.products.length,'productos | catL:',r.leftCat,'| sample:',items.slice(0,6).map(i=>i.text));
-            }
-            setProg(100,'Deduplicando...');
-            const map=new Map();
-            for(const p of all){const e=map.get(p.sku);if(!e){map.set(p.sku,p);continue;}if(p.price&&!e.price){map.set(p.sku,p);continue;}if(!p.price&&e.price)continue;if(p.name.length>e.name.length)map.set(p.sku,p);}
-            pdfProducts=[...map.values()];
+            pdfProducts=r0.productos;
             const cats=new Set(pdfProducts.map(p=>p.category));
             const elapsed=Math.round(performance.now()-t0);
             pdfCatalog={source:pdfFile.name,parsedAt:new Date().toISOString(),priceUnit:'COP',totalProducts:pdfProducts.length,totalCategories:cats.size,
@@ -2686,7 +2598,7 @@
 
         // ─── Admin por email ──────────────────────────────────────────
         // Lista de correos con privilegios de administrador (acceso a IA y Parser PDF)
-        window.ADMIN_EMAILS = ['admin@ejemplo.co'];
+        window.ADMIN_EMAILS = window.INSTANCIA.admins.slice();
 
         // iaOn: permiso de IA independiente del plan (approved_users.ia).
         // Omitirlo = permitida, para no romper llamadas viejas.
@@ -2873,72 +2785,106 @@
 
       </script>
 
-      <!-- Admin Panel: aprobación de usuarios + modo mantenimiento -->
-      <script src="ui/admin-panel.js?v=1.20.0"></script>
-      <script src="ui/remisiones.js?v=1.20.0"></script>
-      <script src="ui/whatsapp-inbox.js?v=1.20.0"></script>
+      <!-- Admin Panel (ui/admin-panel.js): diferido, solo lo baja el super admin -->
+      <script src="ui/remisiones.js?v=1.56.1"></script>
+      <script src="ui/bandeja-chat.js?v=1.56.1"></script>
+      <script src="ui/respuestas-rapidas.js?v=1.56.1"></script>
+      <script src="ui/chat-medios.js?v=1.56.1"></script>
+      <script src="ui/whatsapp-inbox.js?v=1.56.1"></script>
+    <script src="infrastructure/whatsapp-api.js?v=1.56.1"></script>
+    <script src="domain/whatsapp-envio.js?v=1.56.1"></script>
       <!-- Métricas: telemetría de cotizaciones -->
-      <script src="ui/metrics-panel.js?v=1.20.0"></script>
+      <script src="ui/metrics-panel.js?v=1.56.1"></script>
       <!-- Historial en la nube + CRM de seguimiento -->
       <!-- Cifrado de datos de clientes en el navegador. Antes de quotes-sync y
            remisiones, que cifran y descifran con el. Apagado por defecto. -->
-      <script src="infrastructure/pii-crypto.js?v=1.20.0"></script>
-      <script src="infrastructure/quotes-sync.js?v=1.20.0"></script>
+      <script src="infrastructure/pii-crypto.js?v=1.56.1"></script>
+      <script src="infrastructure/quotes-sync.js?v=1.56.1"></script>
       <!-- Stats personales del vendedor -->
-      <script src="ui/vendor-stats.js?v=1.20.0"></script>
+      <script src="ui/vendor-stats.js?v=1.56.1"></script>
       <!-- Brief diario de apertura -->
-      <script src="ui/daily-brief.js?v=1.20.0"></script>
+      <script src="ui/daily-brief.js?v=1.56.1"></script>
       <!-- Notas del parche: diff de la última lista publicada -->
-      <script src="ui/patch-notes.js?v=1.20.0"></script>
+      <!-- Una sola descarga de catalog_diff.json para patch-notes y oferta-ui -->
+      <script src="infrastructure/catalog-diff.js?v=1.56.1"></script>
+      <script src="ui/patch-notes.js?v=1.56.1"></script>
       <!-- Calculadora IVA: extractor bulk + calculadora rápida (panel-i) -->
-      <script src="ui/iva-tools.js?v=1.20.0"></script>
+      <script src="ui/iva-tools.js?v=1.56.1"></script>
       <!-- Sprite de la mascota (arte compartido) -->
-      <script src="ui/pixel-pal.js?v=1.20.0"></script>
+      <script src="ui/pixel-pal.js?v=1.56.1"></script>
       <!-- Anillo de progreso para las esperas largas de IA -->
-      <script src="ui/ai-progress.js?v=1.20.0"></script>
+      <script src="ui/ai-progress.js?v=1.56.1"></script>
       <!-- La mascota posada en las líneas del panel izquierdo -->
-      <script src="ui/companion.js?v=1.20.0"></script>
-      <script src="ui/empresas.js?v=1.20.0"></script>
+      <script src="ui/companion.js?v=1.56.1"></script>
+      <script src="ui/empresas.js?v=1.56.1"></script>
       <!-- Checklist de componentes de PC -->
-      <script src="ui/pc-checklist.js?v=1.20.0"></script>
+      <script src="ui/pc-checklist.js?v=1.56.1"></script>
       <!-- Búsqueda Rápida de Productos (+) -->
-      <script src="ui/quick-add.js?v=1.20.0"></script>
-      <script src="ui/asesor-ia.js?v=1.20.0"></script>
+      <script src="ui/quick-add.js?v=1.56.1"></script>
+      <script src="ui/asesor-ia.js?v=1.56.1"></script>
       <!-- Términos, tratamiento de datos y consentimiento de analítica.
            Lo llama firebase-auth.js al resolver el login: sin aceptación
            vigente, la app queda bloqueada tras la pantalla de términos. -->
-      <script src="ui/legal.js?v=1.20.0"></script>
+      <script src="ui/legal.js?v=1.56.1"></script>
       <!-- Interfaz del cifrado: seccion en Configuracion, activacion y llave. -->
-      <script src="ui/cifrado.js?v=1.20.0"></script>
+      <script src="ui/cifrado.js?v=1.56.1"></script>
       <!-- Atajos del buscador del catálogo (rediseño, paso 3) -->
-      <script src="ui/catalogo-ux.js?v=1.20.0"></script>
+      <script src="ui/catalogo-ux.js?v=1.56.1"></script>
       <!-- Tienda: base local atómica, cola para el servidor futuro, Vender e Inventario -->
-      <script src="infrastructure/tienda-db.js?v=1.20.0"></script>
-      <script src="infrastructure/tienda-sync.js?v=1.20.0"></script>
-      <script src="ui/tienda-app.js?v=1.20.0"></script>
-      <script src="ui/vender.js?v=1.20.0"></script>
-      <script src="ui/inventario.js?v=1.20.0"></script>
-    <script src="ui/esferas.js?v=1.20.0"></script>
-    <script src="ui/tacto.js?v=1.20.0"></script>
-    <script src="ui/tacto-app.js?v=1.20.0"></script>
+      <script src="infrastructure/tienda-db.js?v=1.56.1"></script>
+      <script src="infrastructure/tienda-sync.js?v=1.56.1"></script>
+      <script src="ui/tienda-app.js?v=1.56.1"></script>
+    <script src="domain/existencias-nube.js?v=1.56.1"></script>
+    <script src="infrastructure/tienda-nube.js?v=1.56.1"></script>
+      <script src="ui/vender.js?v=1.56.1"></script>
+      <script src="ui/equipos-cliente.js?v=1.56.1"></script>
+      <script src="ui/vender-editar.js?v=1.56.1"></script>
+      <script src="ui/inventario.js?v=1.56.1"></script>
+    <script src="ui/esferas.js?v=1.56.1"></script>
+    <script src="ui/tacto.js?v=1.56.1"></script>
+    <script src="ui/tacto-app.js?v=1.56.1"></script>
     <!-- Riel de navegación en PC y panel del jefe: después de todo lo que
          envuelve switchTab(), para envolverlo de último. -->
-    <script src="ui/riel.js?v=1.20.0"></script>
-    <script src="ui/seguimiento.js?v=1.20.0"></script>
-    <script src="ui/mi-empresa.js?v=1.20.0"></script>
-    <script src="ui/pagos.js?v=1.20.0"></script>
-    <script src="ui/existencias.js?v=1.20.0"></script>
-    <script src="ui/historia-cliente.js?v=1.20.0"></script>
-    <script src="ui/cotizacion-imagen.js?v=1.20.0"></script>
-    <script src="ui/supervisar.js?v=1.20.0"></script>
-    <script src="domain/compras.js?v=1.20.0"></script>
-    <script src="domain/recordatorios.js?v=1.20.0"></script>
-    <script src="domain/factura-electronica.js?v=1.20.0"></script>
-    <script src="ui/bodega.js?v=1.20.0"></script>
-    <script src="ui/buscar.js?v=1.20.0"></script>
-    <script src="ui/ficha-cliente.js?v=1.20.0"></script>
-    <script src="ui/panel-jefe.js?v=1.20.0"></script>
-    <script src="ui/futuro.js?v=1.20.0"></script>
+    <script src="ui/riel.js?v=1.56.1"></script>
+    <script src="ui/cotizar-catalogo.js?v=1.56.1"></script>
+    <script src="ui/isla.js?v=1.56.1"></script>
+    <script src="ui/primeros-pasos.js?v=1.56.1"></script>
+    <script src="ui/seguimiento.js?v=1.56.1"></script>
+    <script src="ui/fotos-productos.js?v=1.56.1"></script>
+    <script src="ui/mi-empresa.js?v=1.56.1"></script>
+    <script src="ui/arranque.js?v=1.56.1"></script>
+    <script src="ui/lista-diaria.js?v=1.56.1"></script>
+    <script src="ui/respaldo-estado.js?v=1.56.1"></script>
+    <script src="ui/pagos.js?v=1.56.1"></script>
+    <script src="ui/pagos-venta.js?v=1.56.1"></script>
+    <script src="ui/existencias.js?v=1.56.1"></script>
+    <script src="domain/oferta.js?v=1.56.1"></script>
+    <script src="domain/vecinos.js?v=1.56.1"></script>
+    <script src="infrastructure/vecinos-db.js?v=1.56.1"></script>
+    <script src="ui/oferta-ui.js?v=1.56.1"></script>
+    <script src="ui/vecinos-ui.js?v=1.56.1"></script>
+    <script src="domain/propuesta.js?v=1.56.1"></script>
+    <script src="infrastructure/propuestas-db.js?v=1.56.1"></script>
+    <script src="ui/propuesta.js?v=1.56.1"></script>
+    <script src="ui/historia-cliente.js?v=1.56.1"></script>
+    <script src="domain/nombre-comercial.js?v=1.56.1"></script>
+    <script src="ui/cotizacion-imagen.js?v=1.56.1"></script>
+    <script src="domain/metricas-chat.js?v=1.56.1"></script>
+    <script src="domain/campanas.js?v=1.56.1"></script>
+    <script src="domain/reparto.js?v=1.56.1"></script>
+    <script src="ui/supervisar.js?v=1.56.1"></script>
+    <script src="ui/campanas.js?v=1.56.1"></script>
+    <script src="ui/registro.js?v=1.56.1"></script>
+    <script src="domain/compras.js?v=1.56.1"></script>
+    <script src="domain/recordatorios.js?v=1.56.1"></script>
+    <script src="domain/factura-electronica.js?v=1.56.1"></script>
+    <script src="ui/bodega.js?v=1.56.1"></script>
+    <script src="ui/buscar.js?v=1.56.1"></script>
+    <script src="domain/compatibilidad.js?v=1.56.1"></script>
+    <script src="domain/armar-cotizacion.js?v=1.56.1"></script>
+    <script src="ui/ficha-cliente.js?v=1.56.1"></script>
+    <script src="ui/panel-jefe.js?v=1.56.1"></script>
+    <script src="ui/futuro.js?v=1.56.1"></script>
 
       <!-- MODAL AGREGAR PRODUCTO (+) (Misma UI que Reemplazar producto) -->
       <div class="swap-ov" id="quickAddOv" onclick="if(event.target===this)closeQuickAddModal()">
@@ -2998,29 +2944,6 @@
           window._liteAdPopupInterval = setInterval(function() {
             window._triggerLiteAdPopup();
           }, 1200000);
-
-          // Escuchar disparadores en vivo desde Firestore
-          var pageLoadTime = Date.now();
-          var listenTrigger = function() {
-            if (!window._slDb) {
-              setTimeout(listenTrigger, 500);
-              return;
-            }
-            window._slDb.collection('config').doc('lite_ad_trigger').onSnapshot(function(snap) {
-              if (snap && snap.exists) {
-                var data = snap.data();
-                if (data && data.triggerTime && data.triggerTime > pageLoadTime) {
-                  // Solo disparar en vivo si somos Lite
-                  if (document.body.classList.contains('lite-user')) {
-                    window._triggerLiteAdPopup();
-                  }
-                }
-              }
-            }, function(err) {
-              console.error('lite_ad_trigger listener error:', err);
-            });
-          };
-          listenTrigger();
 
           // ─── Force F5 listener (admin → todos los demás) ──────────
           // El listener DEBE (re)engancharse cuando YA hay sesión. Si se engancha

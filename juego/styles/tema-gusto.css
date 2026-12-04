@@ -78,14 +78,27 @@ input:hover, textarea:hover, select:hover { border-color: transparent; backgroun
 input:focus, textarea:focus, select:focus { background: #fff; border-color: #141519; box-shadow: 0 0 0 1px #141519; }
 input::placeholder, textarea::placeholder { color: #8E919C; }
 :focus-visible { outline-color: #141519; }
+/* Casillas y opciones: la regla de input de styles.css (appearance: none,
+   relleno, ancho 100 %) también las tomaba y les quitaba la marca: al tocarlas
+   no cambiaba nada a la vista. Vuelven a ser nativas, en tinta. Los que
+   dibujan su propia casilla con una clase (.scan-chk, .iva-rete-toggle,
+   .lg-check) siguen mandando: :where() no suma especificidad. */
+input:where([type="checkbox"], [type="radio"]) {
+  -webkit-appearance: auto; appearance: auto;
+  width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+  accent-color: var(--tinta, #141519); cursor: pointer; flex: none;
+}
+input:where([type="checkbox"], [type="radio"]):hover,
+input:where([type="checkbox"], [type="radio"]):focus { background: none; box-shadow: none; }
+input:where([type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }
 
 .switch .slider { background: #C9CCD6; }
 .switch input:checked + .slider { background: #141519; }
 
 /* ── 3. Barra lateral ───────────────────────────────── */
 .sb {
-  background: rgba(255, 255, 255, .62);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2);
+  background: rgba(255, 255, 255, .97);
   border-right: 1px solid var(--linea); box-shadow: none;
 }
 .logo-wrap { padding: 20px 20px 12px; border-bottom: 0; }
@@ -239,7 +252,10 @@ input::placeholder, textarea::placeholder { color: #8E919C; }
 .cfilter { min-height: 38px; border-radius: 999px; border: 0; background-color: #fff; padding-left: 14px; font-size: 12.5px; max-width: 220px; box-shadow: 0 1px 2px rgba(20, 24, 50, .05); }
 .ccount { margin-left: auto; font: 500 11.5px var(--mono); color: #8E919C; }
 
-.clist { grid-template-columns: minmax(0, 1fr); padding: 0 22px 28px; }
+/* grid-auto-rows: max-content — la lista tiene alto fijo (scroll por dentro) y
+   las filas tienen min-height: con filas «auto», cuando el catálogo no cabe, el
+   navegador las deja en ese mínimo y corta el nombre y la fila de abajo. */
+.clist { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; padding: 0 22px 28px; }
 .csec-hdr {
   margin-top: 14px; padding: 10px 4px 8px; border: 0; border-radius: 0;
   background: linear-gradient(180deg, rgba(236, 237, 242, .96) 70%, rgba(236, 237, 242, 0));
@@ -285,6 +301,25 @@ input::placeholder, textarea::placeholder { color: #8E919C; }
   .crow-gsearch { display: none; }
   .crow-price { grid-area: precio; min-width: 0; align-self: center; }
   .btn-add { grid-area: boton; min-height: 40px; }
+}
+
+/* Catálogo en pantalla ancha: de a dos. En una sola columna la fila se estira
+   a lo ancho y el precio queda lejos del nombre; de a dos se ven el doble de
+   productos y cada tarjeta se lee de un vistazo: nombre arriba, y abajo la
+   referencia, la lupa, el precio y el botón. */
+@media (min-width: 900px) {
+  .clist { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; align-content: start; }
+  .crow {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "nombre nombre nombre nombre" "sku lupa precio boton";
+    align-items: center; gap: 6px 12px; padding: 12px 16px; margin: 0 0 8px;
+    border-radius: 16px !important; border-bottom: 0; contain-intrinsic-size: auto 96px;
+  }
+  .crow-name { grid-area: nombre; font-size: 14px; line-height: 1.35; }
+  .crow-sku { grid-area: sku; }
+  .crow-gsearch { grid-area: lupa; justify-self: start; }
+  .crow-price { grid-area: precio; min-width: 0; font-size: 15px; }
+  .btn-add { grid-area: boton; min-height: 38px; }
 }
 
 /* ── 6. Documento del cliente (paso 4) ──────────────
@@ -513,8 +548,7 @@ input::placeholder, textarea::placeholder { color: #8E919C; }
 .settings-body > .settings-section:first-child, .settings-body > div:first-child > .settings-section:first-child { margin-top: 10px; padding-top: 0; border-top: 0; }
 .sfield { border: 0; background: #F2F3F6; border-radius: 12px; min-height: 42px; }
 .sfield:focus { background: #fff; box-shadow: 0 0 0 1px #141519; }
-.upload-btn, .settings-admin-btn-accent { background: #141519; border-radius: 999px; }
-.settings-admin-btn { border-radius: 999px; background: #F2F3F6; }
+.upload-btn { background: #141519; border-radius: 999px; }
 
 /* Botones de las ventanas */
 .bbtn { border-radius: 999px; font-weight: 500; min-height: 36px; }

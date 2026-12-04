@@ -131,7 +131,10 @@
         });
         o._comboEdits = ce;
       }
-      if (it._showComponents) o._showComponents = true;
+      if (it._showComponents === false) o._showComponents = false;
+      if (it.descripcion) o.descripcion = String(it.descripcion).slice(0, 2000);
+      // Oferta: nivel A-D, fuente del precio y fecha de esa fuente
+      if (it.nivel) { o.nivel = String(it.nivel).slice(0, 1); o.fuente = String(it.fuente || 'lista').slice(0, 20); o.fechaFuente = it.fechaFuente ? String(it.fechaFuente).slice(0, 30) : null; }
       return o;
     });
     return {

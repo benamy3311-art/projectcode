@@ -2,7 +2,7 @@
 // ADMIN PANEL UI
 // ============================================================
 // Maneja todo el panel de administración: aprobación/rechazo de
-// usuarios, modo mantenimiento, y suscripciones de Firestore para
+// usuarios y suscripciones de Firestore para
 // listas de pendientes y aprobados.
 //
 // Globales que expone (window.*):
@@ -10,7 +10,6 @@
 //   _rejectEmail(email)               — rechaza solicitud
 //   _removeApproved(email)            — revoca acceso
 //   _adminAddEmail()                  — añade email desde input
-//   _toggleMaintenance()              — activa/desactiva mantenimiento
 //   _mountAdminPanel()                — monta listeners (idempotente)
 //   _setUserLetra(email, letra)       — fija la letra del # de cotización (ver domain.js:quoteDisplayNum)
 //
@@ -18,12 +17,11 @@
 //   _safeJsAttr(s)             — escape para JS-en-atributo HTML (anti-XSS)
 //   _emailRow(item, type, dupSet) — renderiza una fila de usuario
 //   _letraField(emailJs, letra, dupCount) — campo editable de letra fija
-//   _updateMaintenanceBtn(enabled) — sincroniza UI del botón
 //
 // Depende de: firebase-auth.js (window._slDb, _slAuth, SUPER_ADMINS)
 //             domain.js (esc)
 // Requiere DOM: #panel-admin, #pendingList, #approvedList,
-//               #btnMaintenance, #adminAddEmail, #adminBadge,
+//               #adminAddEmail, #adminBadge,
 //               #pendingCount, #approvedCount
 // ============================================================
 (function(){
@@ -104,6 +102,21 @@
          + 'IA</button>';
   }
 
+  // Rol dentro de la tienda: Asesor (por defecto) o Jefe. El jefe ve el
+  // panel del jefe y lo de todo el equipo (ui/riel.js, ui/panel-jefe.js).
+  function _rolToggle(emailJs, rolActual){
+    var on = 'background:var(--gray-900);color:#fff;border:1px solid var(--gray-900);';
+    var off = 'background:var(--gray-100);color:var(--gray-500);border:1px solid var(--gray-200);';
+    function b(label, val, activo){
+      return '<button onclick="_setUserRol(\'' + emailJs + '\',\'' + val + '\')"' + (activo ? ' disabled' : '')
+           + ' title="' + (val === 'jefe' ? 'Jefe: ve el panel del dueño y lo de todo el equipo' : val === 'bodega' ? 'Bodega: inventario, ingresos, agotados, proveedores y garantías' : 'Asesor: chats, cotizar, vender y recogidas') + '"'
+           + ' style="padding:5px 12px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:0.4px;line-height:1.2;white-space:nowrap;flex-shrink:0;cursor:' + (activo ? 'default' : 'pointer') + ';transition:all .15s;' + (activo ? on : off) + '">'
+           + label + '</button>';
+    }
+    var r = rolActual === 'jefe' || rolActual === 'bodega' ? rolActual : 'asesor';
+    return '<div style="display:inline-flex;gap:3px;margin:0 4px">' + b('Asesor', 'asesor', r === 'asesor') + b('Bodega', 'bodega', r === 'bodega') + b('Jefe', 'jefe', r === 'jefe') + '</div>';
+  }
+
   function _emailRow(item, type, dupSet){
     // item: {email, displayName, photoURL, premium, lite, ia, sede, letra}; type: 'pending' | 'approved'
     // dupSet: {LETRA: cantidad} de todo el roster aprobado — solo aplica en type 'approved'
@@ -152,6 +165,7 @@
              + _planBtn(icon('sparkle', 'ico-xs') + ' Pro', 'pro',   STYLE_PRO_ACTIVE)
              + '</div>'
              + _iaToggle(emailJs, item.ia !== false, isPremium)
+             + _rolToggle(emailJs, item.rol)
              + '<button onclick="_removeApproved(\'' + emailJs + '\')" style="padding:6px 14px;border:none;border-radius:7px;background:transparent;color:var(--gray-500);font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer;transition:color .15s" onmouseover="this.style.color=\'var(--red)\'" onmouseout="this.style.color=\'var(--gray-500)\'">Quitar</button>';
       }
     }
@@ -229,6 +243,21 @@
       }
     } catch(e){
       console.error('setUserPlan error:', e);
+      if (window.showToast) window.showToast('Error: ' + (e.message||e.code), 'error');
+    }
+  };
+
+  // Rol en la tienda: 'jefe' o 'asesor'. Solo el admin escribe approved_users
+  // (firestore.rules); la persona ve el cambio la próxima vez que entra.
+  window._setUserRol = async function(email, rol){
+    var em = (email||'').toLowerCase().trim();
+    if (!em || ['jefe', 'asesor', 'bodega'].indexOf(rol) < 0) return;
+    try {
+      await window._slDb.collection('approved_users').doc(em).update({ rol: rol });
+      if (window.Registro) Registro.anotar('usuario.rol', em + ' ahora es ' + rol, em);
+      if (window.showToast) window.showToast(em + (rol === 'jefe' ? ' es ahora Jefe' : rol === 'bodega' ? ' es ahora Bodega' : ' es ahora Asesor'), 'info');
+    } catch(e){
+      console.error('setUserRol error:', e);
       if (window.showToast) window.showToast('Error: ' + (e.message||e.code), 'error');
     }
   };
@@ -357,245 +386,6 @@
     }
   };
 
-  // ─── Modo mantenimiento ──────────────────────────────────────
-  // Mantenimiento y Suspensión son excluyentes: activar uno apaga el otro
-  // en el mismo batch para evitar estados inconsistentes.
-  window._toggleMaintenance = async function(){
-    var btn = document.getElementById('btnMaintenance');
-    if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
-    try {
-      var doc = await window._slDb.collection('config').doc('maintenance').get();
-      var current = doc.exists && doc.data().enabled;
-      var newVal = !current;
-      var batch = window._slDb.batch();
-      batch.set(window._slDb.collection('config').doc('maintenance'), { enabled: newVal });
-      if (newVal) batch.set(window._slDb.collection('config').doc('suspended'), { enabled: false });
-      await batch.commit();
-      _updateMaintenanceBtn(newVal);
-      if (newVal) _updateSuspendedBtn(false);
-      if (window.showToast) window.showToast(
-        newVal ? 'Mantenimiento activado — solo tú puedes entrar' : 'Mantenimiento desactivado — acceso restaurado',
-        newVal ? '#ef4444' : '#22c55e', '#fff'
-      );
-    } catch(e){
-      console.error('Maintenance toggle error:', e);
-      if (window.showToast) window.showToast('Error: ' + (e.message||e.code), 'error');
-      if (btn) { btn.disabled = false; }
-    }
-  };
-
-  function _updateMaintenanceBtn(enabled){
-    var btn = document.getElementById('btnMaintenance');
-    if (!btn) return;
-    btn.disabled = false;
-    if (enabled) {
-      btn.textContent = 'Desactivar';
-      btn.style.background = '#ef4444';
-      btn.style.color = '#fff';
-    } else {
-      btn.textContent = 'Activar';
-      btn.style.background = 'var(--gray-200)';
-      btn.style.color = 'var(--gray-900)';
-    }
-  }
-
-  // ─── Suspender proyecto ──────────────────────────────────────
-  // Bloquea acceso a todos excepto admins y usuarios Pro.
-  // Excluyente con mantenimiento — activar éste apaga el otro.
-  window._toggleSuspended = async function(){
-    var btn = document.getElementById('btnSuspended');
-    if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
-    try {
-      var doc = await window._slDb.collection('config').doc('suspended').get();
-      var current = doc.exists && doc.data().enabled;
-      var newVal = !current;
-      var batch = window._slDb.batch();
-      batch.set(window._slDb.collection('config').doc('suspended'), { enabled: newVal });
-      if (newVal) batch.set(window._slDb.collection('config').doc('maintenance'), { enabled: false });
-      await batch.commit();
-      _updateSuspendedBtn(newVal);
-      if (newVal) _updateMaintenanceBtn(false);
-      if (window.showToast) window.showToast(
-        newVal ? 'Proyecto suspendido — solo Pro pueden entrar' : 'Suspensión desactivada — acceso restaurado',
-        newVal ? '#dc2626' : '#22c55e', '#fff'
-      );
-    } catch(e){
-      console.error('Suspended toggle error:', e);
-      if (window.showToast) window.showToast('Error: ' + (e.message||e.code), 'error');
-      if (btn) { btn.disabled = false; }
-    }
-  };
-
-  function _updateSuspendedBtn(enabled){
-    var btn = document.getElementById('btnSuspended');
-    if (!btn) return;
-    btn.disabled = false;
-    if (enabled) {
-      btn.textContent = 'Desactivar';
-      btn.style.background = '#dc2626';
-      btn.style.color = '#fff';
-    } else {
-      btn.textContent = 'Activar';
-      btn.style.background = 'var(--gray-200)';
-      btn.style.color = 'var(--gray-900)';
-    }
-  }
-
-  // ─── Marca personalizada (white-label) ──────────────────────
-  // Estado pendiente del editor: logo subido pero aún no guardado.
-  // Se commitea a Firestore cuando el admin presiona "Guardar cambios".
-  var _pendingBrandLogo = null;
-
-  // Lee config/branding y rellena la UI del editor.
-  function _loadBrandingIntoUi() {
-    window._slDb.collection('config').doc('branding').get().then(function(doc){
-      var data = doc.exists ? doc.data() : {};
-      var enabled = !!data.enabled;
-      _updateBrandingToggleBtn(enabled);
-      var fields = document.getElementById('brandingFields');
-      if (fields) fields.style.display = enabled ? 'block' : 'none';
-      var nameInp = document.getElementById('brandNameInput');
-      if (nameInp) nameInp.value = data.brandName || '';
-      var prev = document.getElementById('brandLogoPreview');
-      var ph = document.getElementById('brandLogoPlaceholder');
-      if (prev && ph) {
-        if (data.logoUrl) {
-          prev.src = data.logoUrl;
-          prev.style.display = 'block';
-          ph.style.display = 'none';
-        } else {
-          prev.src = '';
-          prev.style.display = 'none';
-          ph.style.display = 'block';
-        }
-      }
-      _pendingBrandLogo = null;
-    }).catch(function(){ _updateBrandingToggleBtn(false); });
-  }
-
-  function _updateBrandingToggleBtn(enabled){
-    var btn = document.getElementById('btnBrandingToggle');
-    if (!btn) return;
-    btn.disabled = false;
-    if (enabled) {
-      btn.textContent = 'Desactivar';
-      btn.style.background = 'var(--gray-900)';
-      btn.style.color = '#fff';
-    } else {
-      btn.textContent = 'Activar';
-      btn.style.background = 'var(--gray-200)';
-      btn.style.color = 'var(--gray-900)';
-    }
-  }
-
-  window._toggleBrandingEnabled = async function(){
-    var btn = document.getElementById('btnBrandingToggle');
-    if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
-    try {
-      var doc = await window._slDb.collection('config').doc('branding').get();
-      var current = doc.exists && doc.data().enabled;
-      var newVal = !current;
-      window._slBrandingToggling = true;
-      await window._slDb.collection('config').doc('branding').set({ enabled: newVal }, { merge: true });
-      _updateBrandingToggleBtn(newVal);
-      var fields = document.getElementById('brandingFields');
-      if (fields) fields.style.display = newVal ? 'block' : 'none';
-      if (window.showToast) window.showToast(
-        newVal ? 'Marca personalizada activada' : 'Marca personalizada desactivada', 'info');
-    } catch(e){
-      console.error('Branding toggle error:', e);
-      if (window.showToast) window.showToast('Error: ' + (e.message||e.code), 'error');
-      if (btn) btn.disabled = false;
-    }
-  };
-
-  // Redimensiona una imagen a max 400px en el lado mayor y devuelve un data URL.
-  // Mantiene PNG para soportar transparencia (logos típicamente).
-  function _resizeImageToDataUrl(file, maxDim) {
-    return new Promise(function(resolve, reject){
-      var img = new Image();
-      img.onload = function(){
-        var canvas = document.createElement('canvas');
-        var w = img.width, h = img.height;
-        if (w > maxDim || h > maxDim) {
-          var ratio = w > h ? maxDim / w : maxDim / h;
-          w = Math.round(w * ratio);
-          h = Math.round(h * ratio);
-        }
-        canvas.width = w; canvas.height = h;
-        var ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/png'));
-      };
-      img.onerror = function(){ reject(new Error('No se pudo cargar la imagen')); };
-      var reader = new FileReader();
-      reader.onload = function(e){ img.src = e.target.result; };
-      reader.onerror = function(){ reject(new Error('No se pudo leer el archivo')); };
-      // SVG no se puede redimensionar via canvas — usar tal cual
-      if (file.type === 'image/svg+xml') {
-        reader.onload = function(e){ resolve(e.target.result); };
-      }
-      reader.readAsDataURL(file);
-    });
-  }
-
-  window._uploadBrandLogo = async function(input){
-    if (!input.files || !input.files[0]) return;
-    var file = input.files[0];
-    if (!file.type.startsWith('image/')) {
-      if (window.showToast) window.showToast('El archivo debe ser una imagen', 'error');
-      return;
-    }
-    try {
-      var dataUrl = await _resizeImageToDataUrl(file, 400);
-      // Validar tamaño aproximado del data URL (Firestore limit 1MB por doc)
-      if (dataUrl.length > 700000) {
-        if (window.showToast) window.showToast('La imagen es muy grande. Usa una más pequeña.', 'error');
-        return;
-      }
-      _pendingBrandLogo = dataUrl;
-      var prev = document.getElementById('brandLogoPreview');
-      var ph = document.getElementById('brandLogoPlaceholder');
-      if (prev) { prev.src = dataUrl; prev.style.display = 'block'; }
-      if (ph) ph.style.display = 'none';
-      if (window.showToast) window.showToast('Logo cargado · presiona Guardar', 'info');
-    } catch(e){
-      console.error('Logo upload error:', e);
-      if (window.showToast) window.showToast('Error procesando la imagen', 'error');
-    }
-    // Limpiar el input para permitir re-subir el mismo archivo si el usuario quiere
-    input.value = '';
-  };
-
-  window._saveBranding = async function(){
-    var nameInp = document.getElementById('brandNameInput');
-    var name = nameInp ? (nameInp.value || '').trim() : '';
-    if (!name) {
-      if (window.showToast) window.showToast('Escribe el nombre de la marca', 'warn');
-      return;
-    }
-    var data = { brandName: name, enabled: true };
-    if (_pendingBrandLogo) data.logoUrl = _pendingBrandLogo;
-    try {
-      await window._slDb.collection('config').doc('branding').set(data, { merge: true });
-      _pendingBrandLogo = null;
-      if (window.showToast) window.showToast('Marca actualizada', 'success');
-    } catch(e){
-      console.error('Save branding error:', e);
-      if (window.showToast) window.showToast('Error: ' + (e.message||e.code), 'error');
-    }
-  };
-
-  window._triggerLiteAdAll = async function(){
-    try {
-      await window._slDb.collection('config').doc('lite_ad_trigger').set({ triggerTime: Date.now() });
-      if (window.showToast) window.showToast('Anuncio disparado a todos los asesores Lite', 'success');
-    } catch(e) {
-      console.error('Trigger ad error:', e);
-      if (window.showToast) window.showToast('Error: ' + (e.message||e.code), 'error');
-    }
-  };
-
   window._forceRefreshAll = async function(){
     try {
       await window._slDb.collection('config').doc('force_reload').set({ triggerTime: Date.now() });
@@ -626,16 +416,6 @@
     if (!currentEmail || window.SUPER_ADMINS.indexOf(currentEmail.toLowerCase()) < 0) return;
     _adminMounted = true;
 
-    window._slDb.collection('config').doc('maintenance').get()
-      .then(function(doc){ _updateMaintenanceBtn(doc.exists && doc.data().enabled); })
-      .catch(function(){ _updateMaintenanceBtn(false); });
-
-    window._slDb.collection('config').doc('suspended').get()
-      .then(function(doc){ _updateSuspendedBtn(doc.exists && doc.data().enabled); })
-      .catch(function(){ _updateSuspendedBtn(false); });
-
-    _loadBrandingIntoUi();
-
     _unsubPending = window._slDb.collection('pending_users').orderBy('requestedAt','desc').onSnapshot(function(snap){
       var list = document.getElementById('pendingList');
       var count = document.getElementById('pendingCount');
@@ -664,7 +444,7 @@
       var entries = [];
       snap.forEach(function(doc){
         var d = doc.data();
-        entries.push({ email: d.email || doc.id, displayName: d.displayName || '', premium: d.premium || false, lite: d.lite || false, ia: d.ia !== false, sede: d.sede || '', letra: d.letra || '' });
+        entries.push({ email: d.email || doc.id, displayName: d.displayName || '', premium: d.premium || false, lite: d.lite || false, ia: d.ia !== false, sede: d.sede || '', letra: d.letra || '', rol: d.rol === 'jefe' ? 'jefe' : 'asesor' });
       });
       // Asegurar que el super admin aparezca
       window.SUPER_ADMINS.forEach(function(sa){

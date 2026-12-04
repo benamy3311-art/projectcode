@@ -1,0 +1,198 @@
+/* ═══════════════════════════════════════════════════
+   ASISTENTE DE ARRANQUE (ui/arranque.js)
+   Registro sereno, mismo sistema que Primeros pasos: lienzo gris, el
+   asistente en su pieza oscura (clases pp-*), una tarjeta blanca con UNA
+   pregunta por paso y un solo botón negro. El lavanda pastel marca lo
+   elegido. Sin sombras: la profundidad es de tono.
+═══════════════════════════════════════════════════ */
+
+.ar {
+  --pp-gap: 16px;
+  --pp-radio-panel: 28px;
+  --pp-radio-tarjeta: 20px;
+  --pp-arte: #17151F;
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; overflow-y: auto;
+  background: var(--lienzo, #ECEDF2);
+}
+.ar[hidden] { display: none; }
+body.ar-abierto { overflow: hidden; }
+
+.ar-caja {
+  display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px;
+  width: 100%; max-width: 1080px; margin: auto; align-items: stretch;
+}
+.ar .pp-arte { position: static; }
+
+/* ── La tarjeta del paso ──────────────────────────── */
+.ar-paso {
+  display: flex; flex-direction: column; gap: 20px; min-height: 420px;
+  padding: 32px; border-radius: 28px; background: var(--surface, #fff);
+}
+.ar-entra { animation: ar-entra 260ms cubic-bezier(.2, .8, .25, 1) both; }
+@keyframes ar-entra { from { opacity: 0; transform: translateY(10px); filter: blur(3px); } }
+
+.ar-cab h2 { margin: 0; font: 650 26px/1.15 var(--font); letter-spacing: -.02em; color: var(--tinta, #141519); outline: none; }
+.ar-cab p { margin: 8px 0 0; font-size: 14.5px; color: var(--tinta-2, #50535E); text-wrap: pretty; }
+.ar-cuerpo { display: grid; gap: 18px; align-content: start; flex: 1; }
+
+/* ── Bienvenida ───────────────────────────────────── */
+.ar-lista { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ar-lista li { display: grid; gap: 2px; padding: 16px 18px; border-radius: 20px; background: var(--hundido, #F2F3F6); }
+.ar-lista b { font: 650 15px var(--font); letter-spacing: -.01em; color: var(--tinta, #141519); }
+.ar-lista span { font-size: 13.5px; color: var(--tinta-2, #50535E); }
+
+/* ── Dos opciones grandes (IVA) ───────────────────── */
+.ar-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ar-op {
+  display: grid; gap: 4px; align-content: start; padding: 18px 20px; border: 0; border-radius: 20px;
+  background: var(--hundido, #F2F3F6); text-align: left; font: inherit; color: var(--tinta, #141519); cursor: pointer;
+  transition: scale 120ms ease-out, background-color 150ms ease-out;
+}
+.ar-op b { font: 650 16px var(--font); letter-spacing: -.01em; }
+.ar-op span { font-size: 13.5px; color: var(--tinta-2, #50535E); }
+.ar-op:hover { background: #EAEBF0; }
+.ar-op:active { scale: .985; }
+.ar-op.on, .ar-op.on:hover { background: var(--lavanda-g, #E4DEFC); }
+.ar-op.on span { color: var(--lavanda-gt, #3F3470); }
+
+/* ── Campos y chips ───────────────────────────────── */
+.ar-campo { display: grid; gap: 8px; }
+.ar-campo label { font: 600 13px var(--font); color: var(--tinta-2, #50535E); }
+.ar-fila { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.ar-o { font-size: 13px; color: var(--tinta-3, #6B6E79); }
+.ar-input {
+  flex: 1 1 200px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: var(--hundido, #F2F3F6); font: 500 14.5px var(--font); color: var(--tinta, #141519);
+}
+.ar-input-corto { flex: 0 0 96px; text-align: center; }
+.ar-input:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }
+.ar-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.ar-chip {
+  min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px;
+  background: var(--hundido, #F2F3F6); font: 600 13.5px var(--font); color: var(--tinta, #141519); cursor: pointer;
+  transition: scale 120ms ease-out, background-color 150ms ease-out, color 150ms ease-out;
+}
+.ar-chip:hover { background: #EAEBF0; }
+.ar-chip:active { scale: .96; }
+.ar-chip.on, .ar-chip.on:hover { background: var(--lavanda-g, #E4DEFC); color: var(--lavanda-gt, #3F3470); }
+.ar-chip:focus-visible, .ar-op:focus-visible, .ar-saltar:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }
+.ar-btn-suave { background: var(--hundido, #F2F3F6); }
+.ar-btn-suave:hover { background: #EAEBF0; }
+
+/* ── Una carpeta ──────────────────────────────────── */
+.ar-carpeta {
+  display: grid; gap: 8px; justify-items: start; padding: 22px; border-radius: 22px;
+  background: var(--lavanda-g, #E4DEFC);
+}
+.ar-carpeta.ar-e-lista { background: var(--menta-g, #CFEEDD); }
+.ar-carpeta.ar-e-vieja { background: var(--durazno-g, #FCE3CC); }
+.ar-carpeta b { font: 650 18px var(--font); letter-spacing: -.01em; color: var(--tinta, #141519); }
+.ar-det { font: 500 12.5px var(--mono); color: var(--tinta-2, #50535E); }
+.ar-carpeta .pp-chip-falta { background: rgba(255, 255, 255, .7); }
+.ar-accion { margin-top: 6px; }
+.ar-nota { margin: 0; font-size: 13px; color: var(--tinta-3, #6B6E79); }
+
+/* ── Resumen final ────────────────────────────────── */
+.ar-sabe { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.ar-sabe li { position: relative; padding: 14px 18px 14px 46px; border-radius: 16px; background: var(--hundido, #F2F3F6); font-size: 14.5px; color: var(--tinta, #141519); }
+.ar-sabe li::before {
+  content: ""; position: absolute; left: 20px; top: 50%; width: 11px; height: 6px; margin-top: -5px;
+  border-left: 2px solid var(--menta-gt, #1F5A3C); border-bottom: 2px solid var(--menta-gt, #1F5A3C); transform: rotate(-45deg);
+}
+
+/* ── Pie ──────────────────────────────────────────── */
+.ar-error { min-height: 20px; margin: 0; font-size: 13px; color: #A3361C; }
+.ar-error:empty { min-height: 0; }
+.ar-pie { display: flex; align-items: center; gap: 10px; }
+.ar-sig { margin-left: auto; min-width: 160px; }
+.ar-sig[disabled] { opacity: .6; cursor: default; }
+.ar-saltar {
+  min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent;
+  font: 600 13.5px var(--font); color: var(--tinta-3, #6B6E79); cursor: pointer;
+  transition: color 150ms ease-out, background-color 150ms ease-out;
+}
+.ar-saltar:hover { color: var(--tinta, #141519); background: rgba(20, 21, 25, .05); }
+
+/* ── Píldora para volver mientras se entrega una carpeta ── */
+.ar-pill {
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); z-index: 800; transform: translateX(-50%);
+  min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px;
+  background: var(--tinta, #141519); color: #fff; font: 600 14px var(--font); cursor: pointer; white-space: nowrap;
+  transition: scale 120ms ease-out, background-color 150ms ease-out;
+}
+.ar-pill[hidden] { display: none; }
+.ar-pill:hover { background: #2A2C33; }
+.ar-pill:active { scale: .97; }
+.ar-pill:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 3px; }
+
+/* ── Celular: asistente en franja, pregunta debajo, acción abajo ── */
+@media (max-width: 760px) {
+  .ar { align-items: flex-start; padding: 16px 16px 0; }
+  .ar-caja { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0 auto; }
+  .ar .pp-arte { padding: 18px 20px; gap: 14px; border-radius: 24px; }
+  .ar .pp-quien small { display: none; }
+  .ar .pp-asis { width: 44px; height: 44px; }
+  .ar .pp-frase { font-size: 17px; }
+  .ar-paso { min-height: 0; padding: 22px 18px 0; gap: 16px; border-radius: 24px; }
+  .ar-cab h2 { font-size: 22px; }
+  .ar-dos { grid-template-columns: minmax(0, 1fr); }
+  .ar-pie {
+    position: sticky; bottom: 0; flex-wrap: wrap; gap: 8px; margin: 0 -18px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface, #fff);
+  }
+  .ar-sig { order: -1; flex: 1 1 100%; min-height: 52px; margin: 0; font-size: 15px; }
+  .ar-pie .ar-btn-suave, .ar-saltar { flex: 1 1 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-entra { animation: none; }
+  .ar-op, .ar-chip, .ar-pill, .ar-saltar { transition: none; }
+}
+
+/* ── Paso "identidad": nombre y logo ─────────────────────── */
+.ar-etq { font: 600 13px var(--font); color: var(--tinta-2, #50535E); }
+.ar-logo-zona {
+  display: flex; align-items: center; gap: 16px; padding: 14px;
+  border: 2px dashed #D6D8E0; border-radius: var(--pp-radio-tarjeta, 20px); background: #FAFAFC;
+  transition: border-color .2s, background .2s, transform .2s;
+}
+.ar-logo-zona.ar-arrastra { border-color: var(--tinta, #141519); background: var(--lavanda-g, #E4DEFC); transform: scale(1.01); }
+.ar-logo-zona.ar-logo-ok { border-style: solid; border-color: #BFE3D0; background: #F2FAF6; }
+.ar-logo-caja {
+  flex: 0 0 76px; width: 76px; height: 76px; padding: 0; border: 0; border-radius: 20px; overflow: hidden;
+  background: #fff; box-shadow: 0 1px 0 rgba(20, 21, 25, .06), 0 6px 16px rgba(20, 21, 25, .08);
+  display: grid; place-items: center; cursor: pointer; transition: transform .15s;
+}
+.ar-logo-caja:hover { transform: translateY(-1px); }
+.ar-logo-caja:active { transform: scale(.96); }
+.ar-logo-caja:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }
+.ar-logo-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ar-logo-vacio { font: 300 34px var(--font); color: #9A9DA9; line-height: 1; }
+.ar-logo-acc { display: grid; gap: 6px; justify-items: start; }
+.ar-colores { margin-top: 2px; }
+.ar-color {
+  width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid #fff; background: var(--ar-c);
+  box-shadow: 0 0 0 1px rgba(20, 21, 25, .14); cursor: pointer; transition: transform .15s, box-shadow .15s;
+}
+.ar-color:hover { transform: scale(1.12); }
+.ar-color:active { transform: scale(.92); }
+.ar-color.on { box-shadow: 0 0 0 2px var(--tinta, #141519); }
+.ar-color:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 3px; }
+/* Vista previa: así queda el encabezado de la cotización */
+.ar-vista {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px;
+  border-radius: var(--pp-radio-tarjeta, 20px); background: #fff; box-shadow: 0 1px 0 rgba(20, 21, 25, .06), 0 10px 24px rgba(20, 21, 25, .08);
+}
+.ar-vista-logo { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 12px; overflow: hidden; background: #F2F3F6; display: grid; place-items: center; }
+.ar-vista-nombre { display: block; font: 700 17px var(--font); letter-spacing: -.01em; color: var(--tinta, #141519); }
+.ar-vista small { color: #8E919C; font: 500 12px var(--font); }
+.ar-vista-tag { margin-left: auto; font: 600 11px var(--font); padding: 4px 10px; border-radius: 999px; background: var(--lavanda-g, #E4DEFC); color: var(--lavanda-gt, #3F3470); }
+/* Recompensa al poner el logo: la tarjeta y la vista previa "saltan" una vez */
+@keyframes ar-pop { 0% { transform: scale(.94); } 55% { transform: scale(1.04); } 100% { transform: scale(1); } }
+.ar-logo-ok .ar-logo-caja, .ar-logo-ok ~ .ar-colores { animation: none; }
+.ar-logo-ok .ar-logo-caja { animation: ar-pop .45s cubic-bezier(.2, .9, .3, 1.2); }
+.ar-vista { animation: ar-pop .4s cubic-bezier(.2, .9, .3, 1.2) both; }
+@media (prefers-reduced-motion: reduce) { .ar-logo-ok .ar-logo-caja, .ar-vista { animation: none; } .ar-logo-zona, .ar-color, .ar-logo-caja { transition: none; } }
+.ar-subir { padding: 10px 18px; }

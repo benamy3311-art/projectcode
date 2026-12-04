@@ -38,10 +38,13 @@
   function colocar(g) {
     if (!g.offsetWidth) return;
     var a = g.querySelector(ACTIVA);
-    if (!a || a.parentElement !== g) { g.style.setProperty('--po', '0'); return; }
+    if (!a || a.parentElement !== g) { if (g._pild !== 0) { g.style.setProperty('--po', '0'); g._pild = 0; } return; }
     var pos = { x: a.offsetLeft, y: a.offsetTop, w: a.offsetWidth, h: a.offsetHeight };
     var k = clave(g), previa = antes[k];
     var poner = function (p) {
+      var ya = g._pild;
+      if (ya && ya.x === p.x && ya.y === p.y && ya.w === p.w && ya.h === p.h) return; // sin cambio: no se tocan estilos
+      g._pild = p;
       g.style.setProperty('--px', p.x + 'px'); g.style.setProperty('--py', p.y + 'px');
       g.style.setProperty('--pw', p.w + 'px'); g.style.setProperty('--ph', p.h + 'px');
       g.style.setProperty('--po', '1');
@@ -62,18 +65,49 @@
     }
     antes[k] = pos;
   }
-  var pendiente = false;
-  function revisar() {
+  // Solo se mide lo que cambió: un selector con píldora, el panel que lo
+  // contiene al mostrarse, o un total. Teclear, el chat o el catálogo no
+  // cuentan, así que no provocan lecturas de layout (offsetWidth/offsetLeft).
+  var TOTALES = '#liveTotal, #venRaiz .tv-total';
+  var sucios = new Set(), todos = false, totales = false, pendiente = false;
+  function programar() {
     if (pendiente) return;
     pendiente = true;
     requestAnimationFrame(function () {
       pendiente = false;
-      [].forEach.call(document.querySelectorAll(GRUPOS), colocar);
-      cifras();
+      var lista = todos ? [].slice.call(document.querySelectorAll(GRUPOS)) : Array.from(sucios);
+      var conCifras = totales || todos;
+      sucios.clear(); todos = false; totales = false;
+      lista.forEach(function (g) { if (g.isConnected) colocar(g); });
+      if (conCifras) cifras();
     });
   }
+  function revisar() { todos = true; programar(); }
+  function anotarDentro(el) {
+    if (el.matches(GRUPOS)) sucios.add(el);
+    if (el.firstElementChild) [].forEach.call(el.querySelectorAll(GRUPOS), function (g) { sucios.add(g); });
+    if (!totales && (el.matches(TOTALES) || (el.firstElementChild && el.querySelector(TOTALES)))) totales = true;
+  }
+  function alMutar(muts) {
+    var antesN = sucios.size, antesT = totales;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i], el = m.target;
+      if (el.nodeType !== 1) el = el.parentElement;
+      if (!el) continue;
+      var g = el.closest(GRUPOS);
+      if (g) sucios.add(g);
+      if (!totales && el.closest(TOTALES)) totales = true;
+      if (m.type === 'attributes') {
+        // Un panel que se muestra u oculta: sus selectores se miden de nuevo
+        if (!g && el.firstElementChild) anotarDentro(el);
+      } else {
+        for (var j = 0; j < m.addedNodes.length; j++) if (m.addedNodes[j].nodeType === 1) anotarDentro(m.addedNodes[j]);
+      }
+    }
+    if (sucios.size !== antesN || totales !== antesT) programar();
+  }
   if (window.MutationObserver) {
-    new MutationObserver(revisar).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-pressed'] });
+    new MutationObserver(alMutar).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'aria-pressed'] });
   }
   window.addEventListener('resize', revisar);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(revisar);

@@ -195,3 +195,139 @@
 .fc-cufe { word-break: break-all; }
 .fc-fe-prueba summary { cursor: pointer; font-size: 12.5px; font-weight: 600; padding: 4px 0; }
 .fc-fe-prueba pre { max-height: 260px; overflow: auto; margin: 6px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--hundido, #F2F3F6); font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+
+/* Cotizar sin salir del chat: referencias y opciones de la IA (ui/ficha-cliente.js) */
+.fc-buscar { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--hundido, #F2F3F6); }
+.fc-buscar svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--tinta-3, #6B6E79); stroke-width: 1.8; stroke-linecap: round; }
+.fc-buscar input { flex: 1; min-width: 0; border: 0; background: transparent; font: 400 13px var(--font); color: var(--tinta, #141519); }
+.fc-buscar input:focus { outline: none; }
+.fc-buscar:focus-within { box-shadow: 0 0 0 2px var(--tinta, #141519); }
+.fc-refs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fc-refs li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 10px; padding: 9px 10px; border-radius: 12px; background: var(--hundido, #F2F3F6); font-size: 12.5px; transition: background-color .15s; }
+.fc-refs li.fc-ref-sel { background: var(--menta-g, #CFEEDD); }
+.fc-ref-nom { display: grid; gap: 2px; min-width: 0; }
+.fc-ref-nom i { font-style: normal; }
+.fc-refs b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-ref-btn { height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--surface, #fff); color: var(--tinta, #141519); font: 600 12px var(--font); cursor: pointer; transition: transform .12s; }
+.fc-ref-btn:active { transform: scale(.96); }
+.fc-ref-btn:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }
+.fc-ref-sel .fc-ref-btn { background: var(--tinta, #141519); color: #fff; }
+.fc-menu-total { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--tinta-2, #50535E); }
+.fc-menu-total b { font-size: 16px; color: var(--tinta, #141519); font-variant-numeric: tabular-nums; }
+.fc-armado { gap: 10px; }
+.fc-op { display: grid; gap: 8px; padding: 14px; border-radius: 16px; background: var(--hundido, #F2F3F6); }
+.fc-op-centro { background: var(--surface, #fff); box-shadow: 0 0 0 2px var(--tinta, #141519); }
+.fc-op-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.fc-op-nom { height: 24px; padding: 0 10px; border-radius: 999px; display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; background: var(--lavanda-g, #E4DEFC); color: var(--lavanda-gt, #3F3470); }
+.fc-op-cab b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fc-op-dif { margin-top: -4px; font-size: 12px; color: var(--tinta-3, #6B6E79); }
+.fc-op ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
+.fc-op li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; color: var(--tinta-2, #50535E); }
+.fc-op li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-op li b { font-weight: 500; font-variant-numeric: tabular-nums; }
+.fc-op-txt { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--tinta, #141519); }
+.fc-op-cargando { height: 120px; background: linear-gradient(90deg, var(--hundido, #F2F3F6), #fff, var(--hundido, #F2F3F6)); background-size: 200% 100%; animation: fc-brillo 1.4s linear infinite; }
+@keyframes fc-brillo { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .fc-op-cargando { animation: none; } }
+.fc-error { color: var(--rosa-gt, #6F2A47); }
+.fc-op-hay { font-size: 12px; color: var(--menta-gt, #1F5A3C); }
+.fc-op-hay.fc-op-pedido { color: var(--durazno-gt, #6E4516); }
+.fc-op-mal { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--rosa-g, #F9D7E4); color: var(--rosa-gt, #6F2A47); font-size: 12px; }
+.fc-op-mal b { font-weight: 600; }
+
+/* 3 cartas elegibles dentro del chat (estilo Discover / Hearthstone) */
+#waHilo { position: relative; }
+.fc-cartas-fondo {
+  position: absolute; inset: 0; z-index: 30;
+  display: flex; align-items: center; justify-content: center; padding: 18px;
+  background: rgba(20, 21, 25, .42); backdrop-filter: blur(4px);
+}
+.fc-cartas-caja {
+  width: 100%; max-width: 980px; max-height: 100%; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 14px;
+  background: var(--lienzo, #ECEDF2); border-radius: 22px; padding: 18px;
+  box-shadow: 0 20px 50px rgba(20, 21, 25, .28); box-sizing: border-box;
+}
+.fc-cartas-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fc-cartas-cab h3 { margin: 0; font-size: 18px; font-weight: 700; color: var(--tinta, #141519); }
+.fc-cartas-cab small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--tinta-2, #50535E); }
+.fc-cartas-acc { display: flex; gap: 8px; }
+.fc-cartas-rej { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
+.fc-carta {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px;
+  background: var(--surface, #fff); color: var(--tinta, #141519);
+  border-top: 4px solid var(--tinta, #141519);
+  box-shadow: 0 4px 16px rgba(20, 21, 25, .07);
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.fc-carta:hover { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(20, 21, 25, .15); }
+.fc-carta-centro { box-shadow: 0 0 0 2px var(--tinta, #141519), 0 10px 26px rgba(20, 21, 25, .12); }
+.fc-hoja-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fc-hoja-marca { font-size: 15px; font-weight: 800; letter-spacing: -.02em; color: var(--tinta, #141519); }
+.fc-hoja-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -4px; }
+.fc-hoja-sub small { margin-left: auto; font-size: 11.5px; color: var(--tinta-3, #6B6E79); }
+.fc-hoja-chip { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.fc-hoja-chip.ok { background: var(--menta-g, #CFEEDD); color: var(--menta-gt, #1F5A3C); }
+.fc-hoja-chip.warn { background: var(--durazno-g, #FCE3CC); color: var(--durazno-gt, #6E4516); }
+.fc-hoja-th {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 10px; border-radius: 8px; background: var(--tinta, #141519); color: #fff;
+  font-size: 10px; font-weight: 700; letter-spacing: .06em;
+}
+.fc-hoja-total {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; border-radius: 12px; background: var(--tinta, #141519); color: #fff;
+}
+.fc-hoja-total span { font-size: 11px; font-weight: 600; letter-spacing: .06em; opacity: .75; }
+.fc-hoja-total b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fc-hoja-txt {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 12px; line-height: 1.45; color: var(--tinta-2, #50535E);
+}
+.fc-carta-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 12.5px; line-height: 1.35; }
+.fc-carta-lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding-top: 6px; border-top: 1px solid var(--linea, rgba(20, 21, 25, .07)); color: var(--tinta-2, #50535E); }
+.fc-carta-lista li:first-child { border-top: 0; padding-top: 0; }
+.fc-carta-lista li span { min-width: 0; white-space: normal; word-break: break-word; }
+.fc-carta-lista li b { font-weight: 600; color: var(--tinta, #141519); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-carta-pie { margin-top: auto; padding-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fc-carta-pie button { width: 100%; }
+.fc-cartas-sub { margin: 0; text-align: center; font-size: 13px; color: var(--tinta-2, #50535E); }
+.fc-cartas-carg { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0; }
+.fc-cartas-err { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px; background: var(--surface, #fff); border-radius: 16px; }
+@media (max-width: 1280px) { .fc-cartas-rej { grid-template-columns: minmax(0, 1fr); } }
+.of-sinfecha { padding: 8px 12px; border-radius: 12px; background: var(--durazno-g, #FCE3CC); color: var(--durazno-gt, #6E4516); font-weight: 600; }
+
+/* ── Columna angosta: nada se sale por la derecha ──
+   Las grillas con columna implícita "auto" crecían hasta el texto más largo
+   (nombres de producto en una sola línea) y empujaban la ficha fuera de la
+   tarjeta. Con minmax(0, 1fr) el texto largo se corta con "…" adentro. */
+.wa-ctx { container-type: inline-size; }
+.fc-sec, .fc-hist, .fc-cot ul, .fc-nocompro, .fc-hist-datos, .fc-proximo, .fc-campos, .fc-refs, .fc-pedido ul, .fc-op ul { grid-template-columns: minmax(0, 1fr); }
+.fc-sec > *, .fc-hist > *, .fc-proximo > * { min-width: 0; }
+.fc-principal { height: auto; min-height: 46px; padding: 10px 18px; text-align: center; line-height: 1.25; }
+.fc-principal svg { flex: none; }
+.fc-hist-pie { flex-wrap: wrap; row-gap: 4px; }
+.fc-hist-pie > span:not(.fc-tipo) { white-space: nowrap; }
+.fc-hist-datos span { white-space: normal; }
+
+/* Si la columna queda muy angosta, las tres cifras pasan a filas */
+@container (max-width: 320px) {
+  .fc-cifras { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .fc-cifras > div { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 12px; }
+  .fc-cifras b { font-size: 15px; flex: none; }
+  .fc-cifras span { font-size: 12px; }
+  .fc-pasos li { font-size: 10.5px; }
+}
+
+/* Secciones plegadas según la etapa de la venta (plegable() en ficha-cliente.js) */
+.fc-plegado {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+  padding: 11px 0; border: 0; border-top: 1px solid var(--linea, rgba(20, 21, 25, .07)); background: none;
+  text-align: left; cursor: pointer; color: var(--tinta, #141519); font: inherit;
+}
+.fc-plegado > span { display: grid; gap: 1px; min-width: 0; }
+.fc-plegado b { font-size: 13px; font-weight: 600; }
+.fc-plegado small { font-size: 12px; color: var(--tinta-3, #6B6E79); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-plegado svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--tinta-3, #6B6E79); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fc-plegado:hover svg { stroke: var(--tinta, #141519); }
+.fc-plegado:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; border-radius: 8px; }

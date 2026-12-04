@@ -33,7 +33,7 @@ var _slGhToken = (function () {
  *
  * @param {string} token   - GitHub Personal Access Token (PAT) with repo write scope
  * @param {string} owner   - Repository owner (e.g. "benamy3311-art")
- * @param {string} repo    - Repository name (e.g. "speedlogic-tools")
+ * @param {string} repo    - Repository name (e.g. "projectcode-tools")
  * @param {string} path    - File path inside the repo (e.g. "data/store/catalog_store.json")
  * @param {string} content - File content as a plain UTF-8 string (will be base64-encoded)
  * @param {string} message - Commit message

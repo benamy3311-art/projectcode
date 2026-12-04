@@ -23,6 +23,8 @@
 //   Comprobantes.comprimir(blob)   — Promise<{ imagen, miniatura }> (JPEG data URL)
 //   Comprobantes.subir(datos)      — Promise<id>
 //   Comprobantes.listar()          — Promise<[comprobante]>, recientes primero
+//   Comprobantes.porVenta(ventaId) — Promise<[comprobante]> de esa venta (cualquier fecha)
+//   Comprobantes.pendientes()      — Promise<[comprobante]> por revisar (solo jefe), viejos primero
 //   Comprobantes.imagen(id)        — Promise<dataUrl>
 //   Comprobantes.revisar(id, estado, nota) — Promise
 //   Comprobantes.copiar(dataUrl)   — Promise; copia la imagen al portapapeles
@@ -171,7 +173,10 @@
     p.reduce(function (cadena, c) {
       return cadena.then(function () { return escribir(c).catch(function () { quedan.push(c); }); });
     }, Promise.resolve()).then(function () {
-      guardarPend(quedan);
+      // Lo que entró a la cola mientras se reintentaba (subir() que falló) se conserva
+      var vistos = p.map(function (c) { return c.id; });
+      var nuevos = leerPend().filter(function (c) { return vistos.indexOf(c.id) < 0; });
+      guardarPend(quedan.concat(nuevos));
       _reintentando = false;
       if (quedan.length !== p.length) avisar();
     });
@@ -185,6 +190,34 @@
     var q = esRevisor()
       ? db().collection(COL).orderBy('creadoAt', 'desc').limit(LIMITE)
       : db().collection(COL).where('email', '==', correo()).limit(LIMITE);
+    return leerConsulta(q);
+  }
+
+  // Los de una venta, sin importar cuán vieja sea (listar() trae los 150
+  // últimos). Dos igualdades no piden índice compuesto. El asesor filtra por
+  // su correo porque la regla de lectura lo exige. Los que siguen en este
+  // equipo esperando conexión salen también, con estado 'en-cola'.
+  function porVenta(ventaId) {
+    var id = limpiarTexto(ventaId, 60);
+    if (!id) return Promise.resolve([]);
+    var locales = leerPend().filter(function (c) { return c.ventaId === id; }).map(function (c) {
+      return { id: c.id, ventaId: c.ventaId, ventaNumero: c.ventaNumero, medio: c.medio, valor: c.valor, miniatura: c.miniatura, estado: 'en-cola', creadoMs: Date.now(), revisadoMs: 0, montoLeido: c.lectura && c.lectura.monto || 0, _local: c.imagen };
+    });
+    if (!db() || !correo()) return Promise.resolve(locales);
+    var q = db().collection(COL).where('ventaId', '==', id);
+    if (!esRevisor()) q = q.where('email', '==', correo());
+    return leerConsulta(q.limit(20)).then(function (l) { return l.concat(locales); });
+  }
+
+  // Los que esperan revisión, para la revisión del jefe desde el Panel.
+  function pendientes() {
+    if (!db() || !correo() || !esRevisor()) return Promise.resolve([]);
+    return leerConsulta(db().collection(COL).where('estado', '==', 'pendiente').limit(LIMITE)).then(function (l) {
+      return l.sort(function (a, b) { return a.creadoMs - b.creadoMs; });
+    });
+  }
+
+  function leerConsulta(q) {
     return q.get().then(function (snap) {
       var docs = [];
       snap.forEach(function (d) { var x = d.data() || {}; x.id = d.id; docs.push(x); });
@@ -198,6 +231,8 @@
   }
 
   function imagen(id) {
+    var local = leerPend().filter(function (c) { return c.id === id; })[0];
+    if (local && /^data:image\/jpeg;base64,/.test(local.imagen || '')) return Promise.resolve(local.imagen);
     return db().collection(COL).doc(id).collection('imagen').doc('0').get().then(function (d) {
       var x = d.exists ? d.data() : null;
       if (!x) throw new Error('No se encontró la imagen.');
@@ -215,7 +250,10 @@
     var FV = firebase.firestore.FieldValue;
     var cambios = { estado: estado, revisadoPor: correo(), revisadoAt: FV.serverTimestamp() };
     if (nota !== undefined) cambios.nota = limpiarTexto(nota, 300);
-    return db().collection(COL).doc(id).update(cambios).then(avisar);
+    return db().collection(COL).doc(id).update(cambios).then(function () {
+      if (window.Registro) Registro.anotar(estado === 'aprobado' ? 'pago.aprobado' : 'pago.rechazado', nota || '', id);
+      avisar();
+    });
   }
 
   // ── Leer el comprobante con IA ───────────────────────────
@@ -298,6 +336,8 @@
     comprimir: comprimir,
     subir: subir,
     listar: listar,
+    porVenta: porVenta,
+    pendientes: pendientes,
     imagen: imagen,
     revisar: revisar,
     copiar: copiar,

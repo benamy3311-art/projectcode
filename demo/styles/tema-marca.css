@@ -1,0 +1,78 @@
+/* ═══════════════════════════════════════════════════
+   TEMA MARCA — identidad ProjectCode en la demo
+   ═══════════════════════════════════════════════════
+   Solo para la copia de demostración (la de la página comercial). Se carga
+   después de tema-cristal.css y pisa los tokens de color sin tocar la app.
+
+   Reglas (ver identidad y gusto de la marca):
+   - Carbón #19151D y marfil #F8F4F0. Sin degradados en fondos, botones ni
+     texto: el degradado de marca vive solo en el símbolo.
+   - Tinta carbón para lo que manda; malva para lo secundario.
+   - Los pasteles de significado pasan a neutros de la familia: el texto
+     y el tono dicen el estado, no un color nuevo.
+   - Sombras frías de carbón, casi invisibles.
+═══════════════════════════════════════════════════ */
+
+:root {
+  --font: "Geist", -apple-system, "Segoe UI", sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", monospace;
+
+  --carbon: #19151D; --carbon-2: #241A24; --marfil: #F8F4F0;
+  --malva: #D8C7D0; --malva-2: #A8949F;
+
+  --tinta: #19151D; --tinta-2: #4F4A52; --tinta-3: #5A555C;
+  --lienzo: #F8F4F0; --bg: #F8F4F0; --panel: #EBE4E4; --hundido: #F2ECE9;
+  --surface: #FFFFFF; --linea: rgba(25, 21, 29, .12);
+
+  --gray-50: #FBF8F6; --gray-100: #F2ECE9; --gray-200: #E8DEE0; --gray-300: #D8CDD2;
+  --gray-400: #A8949F; --gray-500: #8A7C85; --gray-600: #5A555C; --gray-700: #4F4A52;
+  --gray-800: #2F242E; --gray-900: #19151D;
+
+  --accent: #19151D; --accent-lt: #F2ECE9; --accent2: #19151D;
+  --blue: #19151D; --blue-hover: #2F242E; --blue-lt: #F2ECE9;
+  --blue-50: #F2ECE9; --blue-100: #E8DEE0; --blue-200: #D8CDD2; --blue-300: #A8949F;
+  --blue-500: #19151D; --blue-600: #19151D; --blue-700: #19151D;
+  --grad-blue: #19151D; --grad-blue-soft: #F2ECE9; --grad-surface: #FFFFFF;
+
+  /* pasteles con significado, ahora neutros: el texto dice el estado */
+  --cielo-g: #E8DEE0; --cielo-gt: #19151D;
+  --menta-g: #19151D; --menta-gt: #F8F4F0;
+  --durazno-g: #E8DEE0; --durazno-gt: #19151D;
+  --lavanda-g: #E8DEE0; --lavanda-gt: #19151D;
+  --rosa-g: #E8DEE0; --rosa-gt: #19151D;
+
+  /* funcionales: solo en texto, punto o icono */
+  --green: #1F5A3C; --green-lt: #E8DEE0;
+  --red: #8C2A2A; --red-lt: #F3E4E4;
+  --amber: #6E4516; --amber-lt: #F2ECE9;
+  --sky: #19151D; --sky-lt: #E8DEE0;
+
+  --shadow-sm: 0 1px 2px rgba(25, 21, 29, .04);
+  --shadow: 0 1px 2px rgba(25, 21, 29, .04), 0 4px 12px rgba(25, 21, 29, .05);
+  --shadow-lg: 0 2px 4px rgba(25, 21, 29, .05), 0 12px 32px rgba(25, 21, 29, .10);
+  --shadow-xl: 0 2px 4px rgba(25, 21, 29, .05), 0 24px 48px rgba(25, 21, 29, .12);
+  --sombra-toque: 0 1px 2px rgba(25, 21, 29, .10), 0 3px 8px -2px rgba(25, 21, 29, .16);
+}
+
+/* Lienzo liso, sin los halos azul y lila del tema anterior */
+body {
+  background: #F8F4F0;
+}
+::selection { background: #E8DEE0; color: #19151D; }
+:focus-visible { outline-color: #19151D; }
+
+/* Sin aurora: el lienzo es marfil liso y el grano se apaga */
+body.con-riel { background: #F8F4F0; }
+body.con-riel::before { background: none; }
+body.con-riel::after { opacity: 0; }
+
+/* La cifra que manda: una pieza oscura, sin degradados */
+.pj-kpi-arte { background: #19151D !important; }
+.pj-kpi-arte::after { display: none; }
+
+/* Marca en la cabecera: el símbolo de marca, sin la esfera */
+.acc-marca .acc-orbe {
+  background: url("../assets/simbolo-marca.png") center / contain no-repeat;
+  box-shadow: none; border-radius: 0; overflow: visible;
+}
+.acc-marca .acc-orbe::after { display: none; }

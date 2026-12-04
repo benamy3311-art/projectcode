@@ -112,18 +112,29 @@
         nombre: limpio(c.nombre, 120) || 'Consumidor final',
         nombres: n.nombres, apellidos: n.apellidos,
         correo: limpio(c.correo, 120), telefono: limpio(c.telefono, 20),
-        direccion: limpio(c.direccion, 160), ciudad: ciudadDe(c.direccion)
+        direccion: limpio(c.direccion, 160), ciudad: limpio(c.ciudad, 60) || ciudadDe(c.direccion)
       },
       lineas: lineas,
       pagos: (v.pagos || []).map(function (p) { return { medio: medioDe(p.medio), nombre: limpio(p.medio, 40), valor: Math.round(Number(p.valor) || 0) }; }).filter(function (p) { return p.valor > 0; }),
       totales: { base: Math.round(Number(v.base) || 0), iva: Math.round(Number(v.iva) || 0), total: Math.round(Number(v.total) || 0) },
-      notas: limpio(v.notas, 400)
+      notas: limpio(v.notas, 400),
+      anulada: v.estado === 'anulada'
     };
+  }
+
+  // Id del IVA de la línea en la cuenta del proveedor. Sin él la línea saldría
+  // sin IVA ante la DIAN: mejor no emitir.
+  function impuestoDe(l, ids) {
+    if (!l.ivaPct) return null;
+    var id = ids.impuestos && ids.impuestos[l.ivaPct];
+    if (!id) throw new Error('La cuenta de facturación no tiene un impuesto de IVA del ' + l.ivaPct + ' %: no se emite la factura sin IVA.');
+    return id;
   }
 
   function validar(f) {
     var e = [];
     if (!f || !f.cliente) return { ok: false, errores: ['Falta la venta.'] };
+    if (f.anulada) return { ok: false, errores: ['La venta está anulada: no se factura.'] };
     if (!f.lineas || !f.lineas.length) e.push('La venta no tiene productos.');
     if (f.lineas && f.lineas.length > 200) e.push('Máximo 200 líneas por factura.');
     (f.lineas || []).forEach(function (l, i) {
@@ -168,7 +179,8 @@
       client: { id: String(ids.clienteId || '') },
       items: f.lineas.map(function (l) {
         var it = { id: String((ids.items && ids.items[l.sku]) || ids.itemId || ''), price: l.precioSinIva, quantity: l.cantidad, description: l.nombre, reference: l.sku };
-        if (l.ivaPct && ids.impuestos && ids.impuestos[l.ivaPct]) it.tax = [{ id: String(ids.impuestos[l.ivaPct]) }];
+        var imp = impuestoDe(l, ids);
+        if (imp) it.tax = [{ id: String(imp) }];
         return it;
       }),
       status: 'open',
@@ -213,7 +225,8 @@
       observations: ('Venta ' + f.referencia + (f.notas ? ' · ' + f.notas : '')).slice(0, 500),
       items: f.lineas.map(function (l) {
         var it = { code: l.sku || 'VENTA', description: l.nombre, quantity: l.cantidad, price: l.precioSinIva };
-        if (l.ivaPct && ids.impuestos && ids.impuestos[l.ivaPct]) it.taxes = [{ id: Number(ids.impuestos[l.ivaPct]) }];
+        var imp = impuestoDe(l, ids);
+        if (imp) it.taxes = [{ id: Number(imp) }];
         return it;
       }),
       payments: pagos.map(function (p) { return { id: Number((ids.pagos && ids.pagos[p.medio]) || ids.pagoPorDefecto) || 0, value: p.valor, due_date: f.vence }; }),

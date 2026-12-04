@@ -61,7 +61,7 @@
     if (!cpuItems || !cpuItems.length) return false;
     return cpuItems.some(function (it) {
       var n = String(it.name || '').toLowerCase();
-      if (/\bi[3579]-?\d{4,5}kf?\b/i.test(n)) return true;
+      if (/\bi[3579]-?\d{4,5}k?f\b/i.test(n)) return true;
       if (/\b7500f\b/i.test(n)) return true;
       if (/sin\s*gr[aá]ficos|no\s*graphics/i.test(n)) return true;
       return false;

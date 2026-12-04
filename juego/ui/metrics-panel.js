@@ -21,6 +21,7 @@
   var _unsubQuotes = null;
   var _unsubFailedSearches = null;
   var _allQuotes = [];
+  var _avisoTope = false;
   var _allFailedSearches = [];
   var _excludeAdmin = localStorage.getItem('sl_metrics_exclude_admin') !== 'false';
 
@@ -258,20 +259,19 @@
 
   function _renderFiltered() {
     // 1. Filtrar cotizaciones
+    // Admins de la instancia (infrastructure/instancia.js), no un correo fijo
+    var admins = (window.INSTANCIA && window.INSTANCIA.admins) || [];
+    function esAdmin(email) { return admins.indexOf((email || '').toLowerCase().trim()) >= 0; }
     var filteredQuotes = _allQuotes;
     if (_excludeAdmin) {
-      filteredQuotes = _allQuotes.filter(function(q) {
-        return (q.email || '').toLowerCase().trim() !== 'admin@ejemplo.co';
-      });
+      filteredQuotes = _allQuotes.filter(function(q) { return !esAdmin(q.email); });
     }
     _render(filteredQuotes);
 
     // 2. Filtrar búsquedas fallidas
     var filteredFailed = _allFailedSearches;
     if (_excludeAdmin) {
-      filteredFailed = _allFailedSearches.filter(function(fs) {
-        return (fs.email || '').toLowerCase().trim() !== 'admin@ejemplo.co';
-      });
+      filteredFailed = _allFailedSearches.filter(function(fs) { return !esAdmin(fs.email); });
     }
     _renderFailedSearches(filteredFailed);
   }
@@ -335,10 +335,17 @@
     }
 
     // 1. Snapshot de cotizaciones
-    _unsubQuotes = window._slDb.collection('quotes').onSnapshot(function(snap){
+    // Con tope: sin él, cada apertura leía TODAS las cotizaciones de la historia
+    // (y la cuota gratuita de Firestore se agota). 2.000 cubren meses de uso.
+    _unsubQuotes = window._slDb.collection('quotes').orderBy('createdAt', 'desc').limit(2000).onSnapshot(function(snap){
       _allQuotes = [];
       snap.forEach(function(doc){ _allQuotes.push(doc.data()); });
       _renderFiltered();
+      // Llegó al tope: las métricas no cuentan las cotizaciones más viejas
+      if (_allQuotes.length >= 2000 && !_avisoTope && typeof showToast === 'function') {
+        _avisoTope = true;
+        showToast('Métricas sobre las 2.000 cotizaciones más recientes: las anteriores no se cuentan.', 'info');
+      }
     }, function(err){
       console.error('metrics snapshot error:', err);
       var byUser = document.getElementById('metricsByUser');
@@ -346,7 +353,7 @@
     });
 
     // 2. Snapshot de búsquedas fallidas
-    _unsubFailedSearches = window._slDb.collection('failed_searches').onSnapshot(function(snap){
+    _unsubFailedSearches = window._slDb.collection('failed_searches').orderBy('createdAt', 'desc').limit(1000).onSnapshot(function(snap){
       _allFailedSearches = [];
       snap.forEach(function(doc){ _allFailedSearches.push(doc.data()); });
       _renderFiltered();

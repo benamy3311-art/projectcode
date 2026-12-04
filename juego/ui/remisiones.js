@@ -22,18 +22,19 @@
 //
 // El "Historial de entregas" (recogidas en estado 'entregado') es visible
 // para todo el equipo sin filtrar por sede — es información de auditoría.
-// Por seguridad no se guarda indefinidamente: el admin purga (borra) las
-// entregas de más de 30 días cada vez que abre la app (_remPurgeAntiguas).
-// Lo pendiente/preparado nunca se purga, sin importar la antigüedad.
+// Nada se borra: el admin archiva las entregas de más de 30 días cada vez que
+// abre la app (_remPurgeAntiguas) y quedan en "Archivadas", donde se pueden
+// restaurar. Las reglas de Firestore no dejan borrar recogidas desde la app.
+// Lo pendiente/preparado nunca se archiva solo, sin importar la antigüedad.
 //
 // Globales que expone (window.*):
 //   SL_SEDES                — catálogo de sedes {id,label}
 //   _slSedeLabel(id)        — etiqueta legible de una sede
 //   _mountRemisiones()      — inicia listeners (llamar tras login)
-//   _remCrear(), _remSetEstado(), _remEliminar(), _remUsarCotizacion()
+//   _remCrear(), _remSetEstado(), _remArchivar(), _remRestaurar(), _remUsarCotizacion()
 //   _remSetFiltro(), _remPickDestino(), _remPickOrigen()
 //   _remAdjuntarImg(), _remQuitarImg(), _remVerImg(), _remPedirPermiso()
-//   _remPurgeAntiguas(), _remLimpiarEntregadas()
+//   _remPurgeAntiguas() (archiva), _remLimpiarEntregadas() (archiva)
 //
 // Depende de: firebase-auth.js (_slDb, _slAuth, SUPER_ADMINS),
 //             ui.js (showToast, switchTab), domain.js (esc)
@@ -52,7 +53,8 @@
   };
 
   var _mounted = false;
-  var _docs = [];              // remisiones en memoria (recientes primero)
+  var _docs = [];              // remisiones en memoria (recientes primero), sin las archivadas
+  var _archivadas = [];        // las archivadas (solo las ve el admin, en "Archivadas")
   var _initialSnapshot = true; // para no notificar la ráfaga histórica
   var _mySede = '';            // sede del usuario actual ('' = sin asignar)
   var _isAdmin = false;
@@ -209,7 +211,7 @@
   }
   // Marca como "ya evaluada" toda entrega que conocemos en este momento (más
   // un id extra opcional). Así la lista se mantiene acotada sola: solo guarda
-  // ids que siguen existiendo, y las entregas viejas las borra la purga.
+  // ids de entregas que siguen en el tablero; las viejas pasan a Archivadas.
   function _avisadasSync(extraId){
     var ids = {};
     _docs.forEach(function(d){ if (d.estado === 'entregado') ids[d._id] = 1; });
@@ -407,9 +409,9 @@
     var lbl = document.getElementById('remImgBtnLbl');
     var btn = document.getElementById('remImgAttachBtn');
     if (!wrap) return;
-    if (_imgPend) {
+    if (_imgSrc(_imgPend)) {
       wrap.style.display = 'flex';
-      wrap.innerHTML = '<img src="' + _imgPend + '" class="rem-img-preview" onclick="_remVerImg(this.src)">' +
+      wrap.innerHTML = '<img src="' + _esc(_imgSrc(_imgPend)) + '" class="rem-img-preview" onclick="_remVerImg(this.src)">' +
         '<button class="rem-btn rem-btn-del" onclick="_remQuitarImg()">Quitar imagen</button>';
       if (lbl) lbl.innerHTML = _ico('check', 20) + ' Imagen adjunta';
       if (btn) btn.classList.add('rem-imgattach-ok');
@@ -468,12 +470,17 @@
       acciones += '<button class="rem-btn rem-btn-edit" onclick="_remEditar(\'' + _js(d._id) + '\')">' + _ico('note', 13) + ' Editar</button>';
     }
     if (_isAdmin) {
-      acciones += '<button class="rem-btn rem-btn-del" onclick="_remEliminar(\'' + _js(d._id) + '\')">Eliminar</button>';
+      acciones += '<button class="rem-btn rem-btn-del" onclick="_remArchivar(\'' + _js(d._id) + '\')">Archivar</button>';
+    }
+    // Archivada: solo se puede restaurar (las reglas la congelan)
+    if (d.archivada === true) {
+      acciones = _isAdmin ? '<button class="rem-btn rem-btn-edit" onclick="_remRestaurar(\'' + _js(d._id) + '\')">Restaurar</button>' : '';
     }
     var meta = [];
     meta.push('Registró: ' + _esc(d.vendedorNombre || d.vendedorEmail || '—') + ' (' + _esc(window._slSedeLabel(d.sedeOrigen)) + ')');
     if (d.preparadoPor) meta.push('Preparó: ' + _esc(d.preparadoPor));
     if (d.entregadoPor) meta.push('Entregó: ' + _esc(d.entregadoPor));
+    if (d.archivada === true && d.archivadaPor) meta.push('Archivada por ' + _esc(d.archivadaPor));
     if (d.editadoPor) meta.push('Editado ' + (d.editadoAt ? _tiempoRel(d.editadoAt) + ' ' : '') + 'por ' + _esc(d.editadoPor));
     if (d.createdAt) meta.push(_tiempoRel(d.createdAt));
     var tel = String(d.telefono || '').replace(/\D/g, '');
@@ -498,6 +505,13 @@
       '<div class="rem-card-meta">' + meta.join(' · ') + '</div>' +
       (acciones ? '<div class="rem-card-acts">' + acciones + '</div>' : '') +
     '</div>';
+  }
+
+  // Reparte lo que llega de Firestore: el tablero trabaja con las activas y las
+  // archivadas quedan aparte, a la vista del admin.
+  function _repartir(descifrados){
+    _archivadas = descifrados.filter(function(d){ return d.archivada === true; });
+    _docs = descifrados.filter(function(d){ return d.archivada !== true; });
   }
 
   function _renderList(){
@@ -529,6 +543,12 @@
 
     if (entrWrap) entrWrap.style.display = entregadas.length ? 'block' : 'none';
     if (entrList) entrList.innerHTML = entregadas.map(_card).join('');
+    var arcWrap = document.getElementById('remArchivadasWrap');
+    var arcList = document.getElementById('remListArchivadas');
+    var arcN = document.getElementById('remArchivadasN');
+    if (arcWrap) arcWrap.style.display = (_isAdmin && _archivadas.length) ? 'block' : 'none';
+    if (arcN) arcN.textContent = String(_archivadas.length);
+    if (arcList && arcWrap && arcWrap.open) arcList.innerHTML = _archivadas.map(_card).join('');
     _updateBadge();
   }
 
@@ -579,7 +599,7 @@
     if (g('remTelefono'))  g('remTelefono').value  = d.telefono || '';
     if (g('remProductos')) g('remProductos').value = d.productos || '';
     if (g('remNotas'))     g('remNotas').value     = d.notas || '';
-    _imgPend = d.imagen || null;
+    _imgPend = _imgSrc(d.imagen) || null; // viene de Firestore: solo un data URL de imagen
     _renderImgPreview();
     window._remPickDestino(d.sedeDestino || '');
     _setFormEditMode(true, d);
@@ -659,7 +679,7 @@
   function _remRedescifrar(){
     _remCola = _remCola.then(async function(){
       if (!_remUltimoRaw) return;
-      _docs = await _remDescifrar(_remUltimoRaw);
+      _repartir(await _remDescifrar(_remUltimoRaw));
       _renderList();
     }).catch(function(e){ console.warn('[rem] redescifrar:', e); });
   }
@@ -783,11 +803,49 @@
     }
   };
 
-  window._remEliminar = async function(id){
-    if (!confirm('¿Eliminar esta recogida definitivamente?')) return;
-    try { await window._slDb.collection('remisiones').doc(id).delete(); }
-    catch(e){ _toast('Error: ' + (e.message || e.code), 'error'); }
+  // Archivar y restaurar: nada se borra. Las reglas (firestore.rules) piden que
+  // lo haga un admin, a nombre de su cuenta y con la hora del servidor.
+  function _datosArchivo(archivada, quien){
+    return {
+      archivada: archivada,
+      archivadaPor: quien,
+      archivadaEmail: _myEmail(),
+      archivadaAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+  }
+
+  window._remArchivar = async function(id){
+    if (!confirm('¿Archivar esta recogida? Sale del tablero pero no se borra: queda en "Archivadas" y se puede restaurar.')) return;
+    try {
+      await window._slDb.collection('remisiones').doc(id).update(_datosArchivo(true, _asesorNombre()));
+      _toast('Recogida archivada', 'success');
+    } catch(e){ _toast('Error: ' + (e.message || e.code), 'error'); }
   };
+  window._remEliminar = window._remArchivar; // nombre anterior, por si quedó en una pantalla abierta
+
+  window._remRestaurar = async function(id){
+    try {
+      await window._slDb.collection('remisiones').doc(id).update(_datosArchivo(false, _asesorNombre()));
+      _toast('Recogida restaurada', 'success');
+    } catch(e){ _toast('Error: ' + (e.message || e.code), 'error'); }
+  };
+
+  window._remRenderArchivadas = function(){
+    var w = document.getElementById('remArchivadasWrap');
+    var l = document.getElementById('remListArchivadas');
+    if (w && l && w.open) l.innerHTML = _archivadas.map(_card).join('');
+  };
+
+  // Archiva en lotes de 400 (tope de Firestore: 500 escrituras por lote)
+  async function _archivarVarias(ids, quien){
+    for (var i = 0; i < ids.length; i += 400){
+      var batch = window._slDb.batch();
+      ids.slice(i, i + 400).forEach(function(id){
+        batch.update(window._slDb.collection('remisiones').doc(id), _datosArchivo(true, quien));
+      });
+      await batch.commit();
+    }
+  }
 
   // Borrado automático por retención: cualquier recogida ENTREGADA con
   // más de 30 días se elimina sola (no se toca nada pendiente/preparado,
@@ -797,38 +855,40 @@
   var REM_RETENCION_DIAS = 30;
   window._remPurgeAntiguas = async function(){
     try {
+      // Una vez al día por computador: leer todas las entregadas en cada
+      // apertura gastaba la cuota gratuita de Firestore.
+      var hoyClave = 'sl_rem_purga_' + new Date().toISOString().slice(0, 10);
+      try { if (localStorage.getItem(hoyClave)) return; localStorage.setItem(hoyClave, '1'); } catch (e) {}
       var snap = await window._slDb.collection('remisiones').where('estado', '==', 'entregado').get();
       var corteMs = Date.now() - REM_RETENCION_DIAS * 24 * 60 * 60 * 1000;
       var aBorrar = snap.docs.filter(function(doc){
         var d = doc.data();
+        if (d.archivada === true) return false;
         var ts = d.entregadoAt || d.createdAt;
         var ms = ts && ts.toMillis ? ts.toMillis() : 0;
         return ms && ms < corteMs;
       });
       if (!aBorrar.length) return;
-      var batch = window._slDb.batch();
-      aBorrar.forEach(function(doc){ batch.delete(doc.ref); });
-      await batch.commit();
-      console.log('[rem] purgadas ' + aBorrar.length + ' recogidas entregadas de hace más de ' + REM_RETENCION_DIAS + ' días');
+      await _archivarVarias(aBorrar.map(function(doc){ return doc.id; }), 'Automático (30 días)');
+      console.log('[rem] archivadas ' + aBorrar.length + ' recogidas entregadas de hace más de ' + REM_RETENCION_DIAS + ' días');
     } catch(e){ console.error('rem purge error:', e); }
   };
 
-  // Borra en un solo paso todas las recogidas ya entregadas (útil para
-  // limpiar pruebas). Solo visible/usable por administradores.
+  // Archiva en un solo paso todas las recogidas ya entregadas (nada se borra).
+  // Solo visible/usable por administradores.
   window._remLimpiarEntregadas = async function(){
     var entregadas = _docs.filter(function(d){ return d.estado === 'entregado'; });
-    if (!entregadas.length) { _toast('No hay recogidas entregadas para borrar', 'neutral'); return; }
-    if (!confirm('¿Eliminar las ' + entregadas.length + ' recogidas entregadas? Esta acción no se puede deshacer.')) return;
+    if (!entregadas.length) { _toast('No hay recogidas entregadas para archivar', 'neutral'); return; }
+    if (!confirm('¿Archivar las ' + entregadas.length + ' recogidas entregadas? No se borran: quedan en "Archivadas" y se pueden restaurar.')) return;
     try {
-      var batch = window._slDb.batch();
-      entregadas.forEach(function(d){ batch.delete(window._slDb.collection('remisiones').doc(d._id)); });
-      await batch.commit();
-      _toast('Recogidas entregadas eliminadas', 'success');
+      await _archivarVarias(entregadas.map(function(d){ return d._id; }), _asesorNombre());
+      _toast('Recogidas entregadas archivadas', 'success');
     } catch(e){
-      console.error('rem limpiar error:', e);
-      _toast('Error al eliminar: ' + (e.message || e.code), 'error');
+      console.error('rem archivar error:', e);
+      _toast('Error al archivar: ' + (e.message || e.code), 'error');
     }
   };
+
 
   // ─── Tutorial guiado (usa el motor de Tour de la app) ────────
   var REM_TOUR_KEY = 'sl_rem_tour_done';
@@ -975,11 +1035,16 @@
         '<div id="remEntregadasWrap" style="display:none;margin-top:28px">' +
           '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;flex-wrap:wrap;gap:8px">' +
             '<h3 style="font-size:13px;font-weight:600;color:var(--gray-500);margin:0;letter-spacing:-0.2px">Historial de entregas</h3>' +
-            (_isAdmin ? '<button class="rem-btn rem-btn-del" onclick="_remLimpiarEntregadas()">Borrar todas las entregadas</button>' : '') +
+            (_isAdmin ? '<button class="rem-btn rem-btn-del" onclick="_remLimpiarEntregadas()">Archivar todas las entregadas</button>' : '') +
           '</div>' +
-          '<p style="font-size:11px;color:var(--gray-400);margin:0 0 12px">Visible para todo el equipo. Por seguridad, cada entrega se conserva 30 días y luego se borra automáticamente.</p>' +
+          '<p style="font-size:11px;color:var(--gray-400);margin:0 0 12px">Visible para todo el equipo. Pasados 30 días, cada entrega se archiva sola (no se borra).</p>' +
           '<div id="remListEntregadas" style="opacity:0.65"></div>' +
         '</div>' +
+        '<details id="remArchivadasWrap" style="display:none;margin-top:28px" ontoggle="_remRenderArchivadas()">' +
+          '<summary style="font-size:13px;font-weight:600;color:var(--gray-500);cursor:pointer">Archivadas (<span id="remArchivadasN">0</span>)</summary>' +
+          '<p style="font-size:11px;color:var(--gray-400);margin:8px 0 12px">No se borran: salieron del tablero y se pueden restaurar. Solo las ve el administrador.</p>' +
+          '<div id="remListArchivadas" style="opacity:0.65"></div>' +
+        '</details>' +
       '</section>' +
     '</div>';
   }
@@ -1055,7 +1120,7 @@
           descifrados.forEach(function(d){ porId[d._id] = d; });
           var prev = {};
           _docs.forEach(function(d){ prev[d._id] = d; });
-          _docs = descifrados;
+          _repartir(descifrados);
 
           if (_initialSnapshot) {
             // Primera carga: nada de la ráfaga histórica se notifica como

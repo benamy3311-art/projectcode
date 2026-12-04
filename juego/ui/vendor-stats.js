@@ -128,7 +128,9 @@
           : 'Cotiza hoy para arrancar una racha') +
       '</div>' +
       '<div class="vstats-row" id="vstatsRank">Calculando tu puesto del mes…</div>' +
-      (docs.length ? '' : '<div class="vstats-note">Las stats se calculan con tus cotizaciones sincronizadas en la nube — se llenan solas a medida que cotizas.</div>');
+      (docs.length ? '' : '<div class="vstats-note">Las stats se calculan con tus cotizaciones sincronizadas en la nube — se llenan solas a medida que cotizas.</div>') +
+      // quotes-sync trae solo las 200 más recientes: con más, el mes y la conversión se quedan cortos
+      (docs.length >= 200 ? '<div class="vstats-note">Calculado con tus ' + docs.length + ' cotizaciones más recientes: las anteriores no se cuentan.</div>' : '');
 
     var rank = await _computeRank();
     var rankEl = document.getElementById('vstatsRank');

@@ -38,6 +38,8 @@ function toggleEnvio() {
 }
 
 function addItem(item) {
+  // Catálogo propio: con la lista de otro día no se cotiza (ui/lista-diaria.js)
+  if (window.ListaDiaria && !window.ListaDiaria.permiteAgregar(item)) return false;
   // ── Validación de entrada ──────────────────────────────
   var name = String(item.name || '').trim();
   if (!name) { showToast('Producto sin nombre — no se puede agregar', 'warn'); return false; }
@@ -56,12 +58,17 @@ function addItem(item) {
   var finalCat = item._cat || getCat(name) || 'ADICIONAL';
   var autoIva = (item.iva !== undefined) ? item.iva : (finalCat === 'PORTÁTIL' ? false : true);
 
-  dispatch({
-    type: 'ADD', item: {
-      sku: sku, name: name, price: price, qty: qty,
-      _cat: finalCat, note: String(item.note || '').trim(), iva: autoIva, source: source
-    }
-  });
+  var nuevo = {
+    sku: sku, name: name, price: price, qty: qty,
+    _cat: finalCat, note: String(item.note || '').trim(), iva: autoIva, source: source
+  };
+  // Detalle escrito en el producto propio (Inventario): se copia a la línea, así la
+  // cotización lo conserva aunque el producto cambie después. Respeta los saltos de línea.
+  var desc = limpiarDescripcionLinea(item.descripcion);
+  if (desc) nuevo.descripcion = desc;
+  // Oferta (domain/oferta.js): nivel A-D, de dónde salió el precio y la fecha de esa fuente
+  if (item.nivel) { nuevo.nivel = String(item.nivel).slice(0, 1); nuevo.fuente = String(item.fuente || 'lista').slice(0, 20); nuevo.fechaFuente = item.fechaFuente ? String(item.fechaFuente).slice(0, 30) : null; }
+  dispatch({ type: 'ADD', item: nuevo });
   if (sku === '55002') showToast('Edita el precio del Servicio Técnico (clic en el precio)', 'info');
   return true;
 }
@@ -264,6 +271,9 @@ function _isLite() {
   if (window._slBranding && window._slBranding.customEnabled) return true;
   return false;
 }
+// Instancia cuyo catálogo es solo del cliente (infrastructure/instancia.js,
+// catalogoPropio): nada precargado desde data/, solo las listas que sube él.
+function _soloListasPropias() { return !!(window.INSTANCIA && window.INSTANCIA.catalogoPropio); }
 function _isBranded() {
   if (_isLite()) return true;
   if (window._slBranding && window._slBranding.customEnabled && !/^(projectcode|speedlogic)$/i.test(window._slBranding.brandName || '')) return true;
@@ -313,11 +323,11 @@ function _liteLoadCatalog(slot) {
   } catch(e) { return []; }
 }
 function _liteSaveCatalog(slot, products) {
-  try { localStorage.setItem('sl_lite_cat_' + slot, JSON.stringify(products || [])); return true; }
+  try { localStorage.setItem('sl_lite_cat_' + slot, JSON.stringify(products || [])); localStorage.setItem('sl_lite_cat_fecha_' + slot, new Date().toISOString()); return true; }
   catch(e) { return false; }
 }
 function _liteClearCatalog(slot) {
-  try { localStorage.removeItem('sl_lite_cat_' + slot); } catch(e){}
+  try { localStorage.removeItem('sl_lite_cat_' + slot); localStorage.removeItem('sl_lite_cat_fecha_' + slot); } catch(e){}
 }
 
 // ─── Catalog daily-expiry (desactivado — catálogo se actualiza vía GitHub) ───
@@ -362,7 +372,7 @@ window._liteSaveParsedAs = function(slot) {
 
   // Recargar la lista activa para que los productos aparezcan en Catálogo
   if (slot === 'store') {
-    autoLoadCatalog();
+    autoLoadCatalog({ force: true });
   } else {
     activateLago();
   }
@@ -371,10 +381,21 @@ window._liteSaveParsedAs = function(slot) {
   if (typeof switchTab === 'function') setTimeout(function(){ switchTab('c'); }, 400);
 };
 
-function autoLoadCatalog() {
+// Rendimiento (v1.26.0): al abrir la app, varios módulos pedían el catálogo
+// (arranque, plan del usuario, marca) y se descargaba y dibujaba 6 veces.
+// Ahora se carga una vez por modo (lite / lista publicada); solo se vuelve a
+// cargar con { force: true } (catálogo recién importado o cambio de marca).
+var _catCargado = '', _catEnCurso = null;
+function autoLoadCatalog(opts) {
+  var force = !!(opts && opts.force === true);
+  var modo = (_isLite() || _soloListasPropias()) ? 'lite' : 'red';
+  if (!force && _catCargado === modo) return;
+  if (!force && modo === 'red' && _catEnCurso) return;
 
-  // Lite: cargar SOLO desde localStorage. Sin fetch a datos Projectcode.
-  if (_isLite()) {
+  // Lite (o catálogo propio de la instancia): cargar SOLO desde localStorage.
+  // Sin fetch a datos Projectcode.
+  if (_isLite() || _soloListasPropias()) {
+    _catCargado = 'lite';
     var prods = _liteLoadCatalog('store');
     CATALOG = _processCatalogArray(prods, 'store');
     ensurePermanentItems(CATALOG, 'store');
@@ -392,7 +413,7 @@ function autoLoadCatalog() {
     return;
   }
   // Intentar TSV primero, luego catalog_store.tsv.json (PDF parser), luego JSON plano
-  _fetchCatalogFile("data/store/catalog_store.tsv")
+  _catEnCurso = _fetchCatalogFile("data/store/catalog_store.tsv")
     .then(function (text) { return _parseResponse(text, 'catalog_store.tsv'); })
     .catch(function () {
       // Fallback a catalog_store.tsv.json (formato PDF parser)
@@ -415,8 +436,10 @@ function autoLoadCatalog() {
       document.getElementById("catTabN").textContent = CATALOG.length;
       hideCatalogBanner();
       _auditCatalogIssues(CATALOG, 'Lista 1');
+      _catCargado = 'red'; _catEnCurso = null;
     })
     .catch(function (err) {
+      _catEnCurso = null;
       console.info("Catálogo no disponible (" + err.message + "). Usa el botón Store.");
     });
 }
@@ -425,12 +448,12 @@ function activateLago() {
   var btn = document.getElementById('btnActivateLago');
   if (btn) { btn.disabled = true; btn.innerHTML = '<span class="lago-loading-bar"></span> Cargando...'; }
 
-  // Lite: usar localStorage, sin fetch a datos Projectcode
-  if (_isLite()) {
+  // Lite (o catálogo propio de la instancia): usar localStorage, sin fetch a datos Projectcode
+  if (_isLite() || _soloListasPropias()) {
     var prods = _liteLoadCatalog('lago');
     if (!prods.length) {
       if (btn) { btn.disabled = false; btn.innerHTML = 'Activar Lista 2'; }
-      if (typeof showToast === 'function') showToast('Lista 2 vacía — súbela en el Parser PDF primero', 'warn');
+      if (typeof showToast === 'function') showToast(_soloListasPropias() && !_isLite() ? 'Lista 2 vacía — sube la lista con "Subir lista" primero' : 'Lista 2 vacía — súbela en el Parser PDF primero', 'warn');
       return;
     }
     var processed = _processCatalogArray(prods, 'lago');
@@ -568,23 +591,57 @@ function renderCat() {
     return;
   }
   document.getElementById('catCount').textContent = filtered.length + ' productos';
+  // Sin el catálogo a la vista no se dibuja (eran ~12.000 elementos ocultos
+  // en cada recarga). Se dibuja al mostrarlo: switchTab('c') o Cotizar
+  // vacío (ui/cotizar-catalogo.js) llaman renderCatSiHaceFalta().
+  // _catTanda numera cada dibujo: uno nuevo (o liberarCat) cancela las tandas
+  // pendientes del anterior.
+  window._catTanda = (window._catTanda || 0) + 1;
+  var miTanda = window._catTanda;
+  var panelC = document.getElementById('panel-c');
+  if (panelC && panelC.style.display === 'none') { window._catSucio = true; return; }
+  window._catSucio = false;
   if (!filtered.length) { list.innerHTML = '<div class="cempty empty-state">Sin resultados</div>'; return }
   let q = document.getElementById('catSearch').value.trim(), catF = document.getElementById('catFilter').value;
-  let grouped = {};
-  for (let i = 0; i < filtered.length; i++) { let p = filtered[i]; let key = p._cat || 'ADICIONAL'; if (!grouped[key]) grouped[key] = []; grouped[key].push(p) }
-  let h = '', cats = Object.keys(grouped).sort(function (a, b) { return catOrd(a) - catOrd(b); });
+  let grouped = {}, posDe = new Map(), enCarro = new Set();
+  for (let k = 0; k < items.length; k++) enCarro.add(items[k].sku);
+  for (let i = 0; i < filtered.length; i++) { let p = filtered[i]; posDe.set(p, i); let key = p._cat || 'ADICIONAL'; if (!grouped[key]) grouped[key] = []; grouped[key].push(p) }
+  let cats = Object.keys(grouped).sort(function (a, b) { return catOrd(a) - catOrd(b); });
+  // Unidades de dibujo: un texto (encabezado de categoría) o los datos de una
+  // fila. El HTML de cada fila se arma al dibujar su tanda, no antes.
+  let unidades = [];
   for (let c = 0; c < cats.length; c++) {
     let cat = cats[c], prods = grouped[cat];
-    if (!q && !catF) h += '<div class="csec-hdr">' + esc(cat) + ' <span class="csec-count">(' + prods.length + ')</span></div>';
+    if (!q && !catF) unidades.push('<div class="csec-hdr">' + esc(cat) + ' <span class="csec-count">(' + prods.length + ')</span></div>');
     for (let j = 0; j < prods.length; j++) {
-      let p = prods[j], idx = filtered.indexOf(p), inCart = false;
-      for (let k = 0; k < items.length; k++) { if (items[k].sku === p.sku) { inCart = true; break } }
-      let cs = CAT_STYLE[p._cat || 'ADICIONAL'] || 'cb-add';
-      h += T.catalogRow(p, idx, cs, inCart);
+      let p = prods[j];
+      unidades.push({ p: p, idx: posDe.get(p), cs: CAT_STYLE[p._cat || 'ADICIONAL'] || 'cb-add', inCart: enCarro.has(p.sku) });
     }
   }
-  list.innerHTML = h;
+  // Por tandas: unas 60 filas al instante y el resto en tandas pequeñas, para
+  // no congelar la página al abrir el catálogo (~850 filas, ~12.000 nodos).
+  list.innerHTML = '';
+  (function dibujar(desde) {
+    if (miTanda !== window._catTanda) return;
+    var hasta = Math.min(unidades.length, desde + (desde === 0 ? 60 : 200)), h = '';
+    for (let u = desde; u < hasta; u++) {
+      let x = unidades[u];
+      h += typeof x === 'string' ? x : T.catalogRow(x.p, x.idx, x.cs, x.inCart);
+    }
+    list.insertAdjacentHTML('beforeend', h);
+    if (hasta < unidades.length) setTimeout(function () { dibujar(hasta); }, 0);
+  })(0);
 }
+function renderCatSiHaceFalta() { if (window._catSucio) renderCat(); }
+window.renderCatSiHaceFalta = renderCatSiHaceFalta;
+// Fuera del catálogo no se deja dibujado: ~12.000 nodos hacen más lento cada
+// cambio de pestaña. Al volver, renderCatSiHaceFalta() lo dibuja otra vez.
+function liberarCat() {
+  window._catTanda = (window._catTanda || 0) + 1;
+  var list = document.getElementById('catList');
+  if (list && list.firstChild) { list.innerHTML = ''; window._catSucio = true; }
+}
+window.liberarCat = liberarCat;
 function addFromCat(i) {
   let p = filtered[i];
   if (!p) return;
@@ -592,7 +649,8 @@ function addFromCat(i) {
   if (!ok) return;
   let btn = document.getElementById('cadd-' + i);
   if (btn) { btn.innerHTML = icon('check', 'ico-sm'); btn.classList.add('added'); setTimeout(function () { if (btn) { btn.textContent = '+ A\u00f1adir'; btn.classList.remove('added') } }, 1600) }
-  showToast('' + p.name.slice(0, 32), 'success');
+  // En PC la isla de la cotizaci\u00f3n anuncia lo a\u00f1adido; si no est\u00e1 a la vista, el aviso normal
+  if (!(window.Isla && Isla.avisar(p.name))) showToast('' + p.name.slice(0, 32), 'success');
 }
 
 // Limpia el nombre del cat\u00e1logo para una b\u00fasqueda web \u00fatil: quita las
@@ -690,6 +748,8 @@ function loadCatalogFile(input, listTarget) {
           let sku = String(item.sku || item.s || item.codigo || item.code || '').trim();
           let name = String(item.name || item.n || item.nombre || item.descripcion || item.description || '').trim();
           let price = parseFloat(item.price || item.p || item.precio || item.precio_miles_cop || item.precio_cop || 0);
+          // precio_cop viene en COP completo; el catálogo en memoria va en miles
+          if (!(item.price || item.p || item.precio || item.precio_miles_cop) && item.precio_cop) price = price / 1000;
           let cat = String(item.cat || item.c || item.categoria || item.category || 'GENERAL').trim();
           let mappedCat = mapExcelCat(cat);
           // Mismo criterio que _processCatalogArray: el tipo inequívoco del
@@ -762,7 +822,9 @@ function generateQuote(silent) {
     var ivaBadge = S.showIvaInQuote && cobraIva() && it.iva === false && calc.totalGravado > 0 ? '<span class="excl-badge">EXCL. IVA</span>' : '';
     var uCell = T.quoteUnitCell(unitD, idx);
     var noteRow = it.note ? '<tr><td colspan="6" class="notetd">Nota: ' + esc(it.note) + '</td></tr>' : '';
-    var isComboHeader = it._showComponents && isEnsamblado(it);
+    // Detalle del producto propio: debajo del nombre, antes de la nota, con sus saltos de línea.
+    noteRow = filaDetalleCotizacion(it) + noteRow;
+    var isComboHeader = it._showComponents !== false && isEnsamblado(it);
 
     // Ficha técnica en chips (CPU / RAM / SSD / GPU...)
     var specChips = '';
@@ -782,6 +844,16 @@ function generateQuote(silent) {
 
   var now = new Date(), today = now.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }), timeStr = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
   var todayLong = now.toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+  // Una cotizacion con lineas de oferta (nivel) conserva su fecha original al
+  // regenerarse: el precio vale el dia de la cotizacion, no el dia en que se abre.
+  var _prevCot = S.currentQuoteId && window.Oferta ? getHist().find(function (x) { return x.id === S.currentQuoteId; }) : null;
+  if (_prevCot && _prevCot.date && (_prevCot.items || []).some(function (x) { return x.nivel; })) {
+    var _pd = window.Oferta.diaDeCotizacion(_prevCot.date);
+    if (_pd) {
+      today = _prevCot.date; timeStr = _prevCot.time || timeStr;
+      todayLong = new Date(_pd + 'T12:00:00').toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+  }
 
   var notasBlock = notas ? `<div style="margin:10px 28px 0;padding:10px 14px;background:#f8fafc;border-left:3px solid var(--blue);border-radius:4px;font-size:9.5px;color:#374151;white-space:pre-wrap">${esc(notas)}</div>` : '';
 
@@ -814,7 +886,7 @@ function generateQuote(silent) {
       </tr></thead>
       <tbody>${rows}</tbody></table>
       <div class="qbottom">
-        ${T.quoteCond(validez, warrantyGroups)}
+        ${T.quoteCond(validez, warrantyGroups, window.Oferta && items.some(function (x) { return x.nivel === 'C'; }) ? window.Oferta.avisoPrecio(today) : '')}
         ${T.quoteTotalCard(calc, S.showIvaInQuote && cobraIva(), S.discountOn, S.discountPct, S.reteOn)}
       </div>
       ${notasBlock}
@@ -1849,7 +1921,9 @@ function slimHistItems(arr) {
     // sin esto, al recargar o duplicar la cotización el desglose volvía al texto
     // auto-generado del nombre y se perdía lo que el vendedor escribió a mano.
     if (it._comboEdits) o._comboEdits = it._comboEdits;
-    if (it._showComponents) o._showComponents = true;
+    if (it._showComponents === false) o._showComponents = false;
+    if (it.descripcion) o.descripcion = it.descripcion;
+    if (it.nivel) { o.nivel = it.nivel; o.fuente = it.fuente || 'lista'; o.fechaFuente = it.fechaFuente || null; }
     return o;
   });
 }
@@ -2347,11 +2421,20 @@ function extCopy(n, el) {
 }
 
 // --- Image export ---
+// html2canvas es diferido (infrastructure/carga-diferida.js): normalmente ya
+// llegó en segundo plano; si no, se baja aquí antes de capturar.
+async function asegurarHtml2canvas() {
+  if (typeof html2canvas === 'undefined' && window.CargaDiferida) {
+    try { await window.CargaDiferida.modulo('html2canvas'); } catch (e) { }
+  }
+  return typeof html2canvas !== 'undefined';
+}
+
 // Imagen de la cotización abierta (la de siempre, la de "Copiar imagen").
 // La usan Cotizar y el chat (ui/cotizacion-imagen.js). Si Cotizar no está a la
 // vista (p. ej. desde Chats), se dibuja un instante fuera de la pantalla.
 async function capturaCotizacion() {
-  if (typeof html2canvas === 'undefined') throw new Error('Función no disponible sin conexión');
+  if (!(await asegurarHtml2canvas())) throw new Error('Función no disponible sin conexión');
   let doc = document.getElementById('quoteDoc');
   if (!doc) throw new Error('No hay cotización para la imagen');
   var panel = document.getElementById('panel-q');
@@ -2392,7 +2475,7 @@ async function copyImg() {
   var isSafari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent) || /iPad|iPhone|iPod/.test(navigator.userAgent);
 
   try {
-    if (typeof html2canvas === 'undefined') { showToast('Función no disponible sin conexión', 'warn'); return; }
+    if (!(await asegurarHtml2canvas())) { showToast('Función no disponible sin conexión', 'warn'); return; }
     var canvas = await capturaCotizacion();
     var resetBtn = function () {
       btn.innerHTML = '<span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor" stroke="none"/><path d="M21 15l-5-5L5 21"/></svg></span> Copiar imagen';
@@ -2523,9 +2606,12 @@ window.removeLogo = function() {
   showToast('Logo eliminado', 'neutral');
 };
 
-function openSettings() {
+// Los campos de configuración viven en la pantalla "Mi empresa" (ui/mi-empresa.js).
+const CFG_CAMPOS = { cfgEmpresa: 'empresa', cfgNit: 'nit', cfgTel: 'tel', cfgEmail: 'email', cfgDir: 'dir', cfgDriveSheet: 'driveSheetUrl', cfgBanco: 'banco', cfgTipoCuenta: 'tipoCuenta', cfgCuenta: 'cuenta', cfgTitular: 'titular', cfgGarantia: 'garantia', cfgHorarios: 'horarios', cfgUbicacion: 'ubicacion', cfgPagos: 'pagos', cfgEnvios: 'envios', cfgGlosario: 'glosario', cfgIaExtra: 'iaExtra', cfgWarrantyMonitor: 'warrantyMonitor', cfgWarrantyMonitorXiaomi: 'warrantyMonitorXiaomi', cfgWarrantyPortatil: 'warrantyPortatil', cfgEmpFormaPago: 'empFormaPago', cfgEmpEntrega: 'empEntrega', cfgEmpEnvio: 'empEnvio', cfgEmpRegimen: 'empRegimen', cfgEmpObservaciones: 'empObservaciones', cfgEmpRadicar: 'empRadicar', cfgEmpNotaLegal: 'empNotaLegal' };
+// Vuelve a poner en los campos lo guardado (al abrir y al descartar cambios).
+function fillSettings() {
   let cfg = loadCfg();
-  let fields = { cfgEmpresa: 'empresa', cfgNit: 'nit', cfgTel: 'tel', cfgEmail: 'email', cfgDir: 'dir', cfgDriveSheet: 'driveSheetUrl', cfgBanco: 'banco', cfgTipoCuenta: 'tipoCuenta', cfgCuenta: 'cuenta', cfgTitular: 'titular', cfgGarantia: 'garantia', cfgHorarios: 'horarios', cfgUbicacion: 'ubicacion', cfgPagos: 'pagos', cfgEnvios: 'envios', cfgGlosario: 'glosario', cfgIaExtra: 'iaExtra', cfgWarrantyMonitor: 'warrantyMonitor', cfgWarrantyMonitorXiaomi: 'warrantyMonitorXiaomi', cfgWarrantyPortatil: 'warrantyPortatil', cfgEmpFormaPago: 'empFormaPago', cfgEmpEntrega: 'empEntrega', cfgEmpEnvio: 'empEnvio', cfgEmpRegimen: 'empRegimen', cfgEmpObservaciones: 'empObservaciones', cfgEmpRadicar: 'empRadicar', cfgEmpNotaLegal: 'empNotaLegal' };
+  let fields = CFG_CAMPOS;
   // Las garantías por categoría no arrancan vacías: si el usuario nunca las tocó, se muestran los valores por defecto.
   let warrantyFieldDefaults = { cfgWarrantyMonitor: WARRANTY_DEFAULTS.monitor, cfgWarrantyMonitorXiaomi: WARRANTY_DEFAULTS.monitorXiaomi, cfgWarrantyPortatil: WARRANTY_DEFAULTS.portatil };
   for (let id in fields) { let el = document.getElementById(id); if (el) el.value = cfg[fields[id]] || warrantyFieldDefaults[id] || ''; }
@@ -2535,9 +2621,13 @@ function openSettings() {
   renderApiStatus();
   var customLogo = null; try { customLogo = localStorage.getItem('sl_custom_logo'); } catch(e) {}
   _updateLogoPreview(customLogo);
-  document.getElementById('settingsPanel').classList.add('on');
 }
-function closeSettings() { document.getElementById('settingsPanel').classList.remove('on') }
+function openSettings() {
+  fillSettings();
+  if (window.MiEmpresa) MiEmpresa.abrir();
+}
+// Cerrar = volver a cotizar (los botones de tutorial y legal lo usan antes de abrir lo suyo).
+function closeSettings() { if (typeof switchTab === 'function') switchTab('q'); }
 function renderApiStatus() {
   let key = _getOwnApiKey();
   let el = document.getElementById('apiKeyStatus'); if (!el) return;
@@ -2561,6 +2651,13 @@ function clearApiKey() {
   renderApiStatus();
 }
 
+// Detalle escrito por el vendedor en un producto propio (alcance de un servicio): el modelo
+// lo recibe tal cual para no inventar qué incluye. Va indentado bajo la línea del producto.
+function _detalleParaModelo(it) {
+  if (!it || !it.descripcion) return '';
+  return '\n    Incluye (texto del vendedor):\n' + String(it.descripcion).split('\n').map(function (l) { return l ? '    ' + l : ''; }).join('\n');
+}
+
 async function answerClientQuestion() {
   var question = (document.getElementById('clientQuestion').value || '').trim();
   if (!question) { showToast('Pega la pregunta del cliente primero', 'warn'); return; }
@@ -2578,7 +2675,8 @@ async function answerClientQuestion() {
 
   // Construir contexto con los productos de la cotización actual
   var productLines = _state.items.map(function(it) {
-    return '- ' + it.name + (it._cat ? ' [' + it._cat + ']' : '') + ' · $' + (it.price * it.qty).toLocaleString('es-CO');
+    // it.price va en MILES de COP; hacia el modelo, COP completo (CLAUDE.md)
+    return '- ' + it.name + (it._cat ? ' [' + it._cat + ']' : '') + ' · $' + Math.round(it.price * it.qty * 1000).toLocaleString('es-CO') + _detalleParaModelo(it);
   });
   var quoteContext = productLines.length
     ? 'Productos en la cotización actual:\n' + productLines.join('\n')
@@ -3074,6 +3172,7 @@ var _LITE_LOCKED_SELECTORS = [
   '.btn-facturar',
   '.btn-gen-txt',
   '.pv-top button[onclick*="openHist"]',
+  '.isla button[onclick*="openHist"]',
   '.btn-vstats',
   '#secAiAssistant .ai-chip'
 ];
@@ -3110,9 +3209,9 @@ async function generateQuoteText() {
   outEl.disabled = true;
 
   var lines = _state.items.map(function(it) {
-    return '- Cant:' + (it.qty || 1) + '  ' + it.name + (it._cat ? '  [' + it._cat + ']' : '') + '  $' + ((it.price || 0) * (it.qty || 1)).toLocaleString('es-CO');
+    return '- Cant:' + (it.qty || 1) + '  ' + it.name + (it._cat ? '  [' + it._cat + ']' : '') + '  $' + Math.round((it.price || 0) * (it.qty || 1) * 1000).toLocaleString('es-CO') + _detalleParaModelo(it);
   });
-  var total = _state.items.reduce(function(s, it) { return s + (it.price || 0) * (it.qty || 1); }, 0);
+  var total = _state.items.reduce(function(s, it) { return s + (it.price || 0) * (it.qty || 1) * 1000; }, 0);
 
   var toneInstructions = {
     normal:    'Escribe en un tono amable y natural, sin formalidades excesivas ni jerga. ' +
@@ -3159,15 +3258,18 @@ async function generateQuoteText() {
   }
 }
 
-function saveSettings() {
-  let fields = { cfgEmpresa: 'empresa', cfgNit: 'nit', cfgTel: 'tel', cfgEmail: 'email', cfgDir: 'dir', cfgDriveSheet: 'driveSheetUrl', cfgBanco: 'banco', cfgTipoCuenta: 'tipoCuenta', cfgCuenta: 'cuenta', cfgTitular: 'titular', cfgGarantia: 'garantia', cfgHorarios: 'horarios', cfgUbicacion: 'ubicacion', cfgPagos: 'pagos', cfgEnvios: 'envios', cfgGlosario: 'glosario', cfgIaExtra: 'iaExtra', cfgWarrantyMonitor: 'warrantyMonitor', cfgWarrantyMonitorXiaomi: 'warrantyMonitorXiaomi', cfgWarrantyPortatil: 'warrantyPortatil', cfgEmpFormaPago: 'empFormaPago', cfgEmpEntrega: 'empEntrega', cfgEmpEnvio: 'empEnvio', cfgEmpRegimen: 'empRegimen', cfgEmpObservaciones: 'empObservaciones', cfgEmpRadicar: 'empRadicar', cfgEmpNotaLegal: 'empNotaLegal' };
+// Guarda los campos de configuración (sin cerrar ni avisar: lo hace quien llama).
+function saveSettingsSilent() {
+  let fields = CFG_CAMPOS;
   let cfg = {};
   for (let id in fields) { let el = document.getElementById(id); if (el) cfg[fields[id]] = el.value.trim(); }
   saveCfg(cfg);
   saveApiKey();
-  closeSettings();
-  showToast('Configuración guardada', 'success');
   notifyQuote();
+}
+function saveSettings() {
+  saveSettingsSilent();
+  showToast('Configuración guardada', 'success');
 }
 
 // --- Inline price editing ---
@@ -3180,11 +3282,27 @@ function editPrice(i, el) {
   let inp = document.createElement('input');
   inp.className = 'item-price-inp';
   inp.type = 'text';
-  inp.value = (cur * 1000).toLocaleString('es-CO');
+  inp.inputMode = 'numeric';
+  inp.setAttribute('aria-label', 'Precio de venta');
+  inp.value = Math.round(cur * 1000).toLocaleString('es-CO');
   inp.onclick = function (e) { e.stopPropagation() };
+  // Se guarda solo, mientras se escribe: sin Enter ni salir del campo.
+  inp.oninput = function () {
+    let digitos = inp.value.replace(/\D/g, '');
+    inp.value = digitos ? Number(digitos).toLocaleString('es-CO') : '';
+    clearTimeout(inp._t);
+    inp._t = setTimeout(function () {
+      let val = Number(digitos);
+      if (val > 0 && items[i]) { dispatch({ type: 'UPDATE_PRICE', index: i, price: val / 1000, silent: true }); inp._guardado = true; }
+    }, 450);
+  };
   inp.onkeydown = function (e) {
     if (e.key === 'Enter') { commitPrice(i, inp, el); }
-    if (e.key === 'Escape') { el.innerHTML = fmtCOP(applyDisc(items[i].price) * 1000 * items[i].qty) + '<span class="item-price-edit-ico">' + icon('edit', 'ico-xs') + '</span>'; el.onclick = function () { editPrice(i, el) }; }
+    if (e.key === 'Escape') {
+      inp._hecho = true; clearTimeout(inp._t);
+      if (inp._guardado && items[i]) items[i].price = cur; // vuelve al precio que tenía
+      dispatch({ type: 'UPDATE_PRICE', index: i, price: cur });
+    }
   };
   inp.onblur = function () { commitPrice(i, inp, el); };
   el.textContent = '';
@@ -3192,11 +3310,16 @@ function editPrice(i, el) {
   inp.select();
 }
 function commitPrice(i, inp, el) {
-  let raw = inp.value.replace(/[^\d,\.]/g, '').replace(/\./g, '').replace(',', '.');
-  let val = parseFloat(raw);
-  if (!isNaN(val) && val > 0) {
+  if (inp._hecho || !items[i]) return;
+  inp._hecho = true;
+  clearTimeout(inp._t);
+  let val = Number(inp.value.replace(/\D/g, ''));
+  if (val > 0) {
+    let cambio = inp._guardado || Math.round(items[i].price * 1000) !== val;
     dispatch({ type: 'UPDATE_PRICE', index: i, price: val / 1000 });
-    showToast('Precio actualizado', 'info');
+    if (cambio) showToast('Precio guardado', 'info');
+  } else {
+    dispatch({ type: 'UPDATE_PRICE', index: i, price: items[i].price });
   }
 }
 
@@ -3424,7 +3547,12 @@ function openSwapPicker(idx) {
 }
 
 function _getSwapCatalogSource() {
-  return S.activePriceList === 'lago' ? S.catalogLago : CATALOG;
+  var lista = S.activePriceList === 'lago' ? S.catalogLago : CATALOG;
+  var propios = (window.TiendaApp && window.TiendaApp.propiosParaCotizar) ? window.TiendaApp.propiosParaCotizar() : [];
+  if (!propios.length) return lista;
+  var codigos = {};
+  propios.forEach(function (p) { codigos[String(p.sku)] = true; });
+  return (lista || []).filter(function (p) { return !codigos[String(p.sku)]; }).concat(propios);
 }
 
 function _renderSwapCatPills() {
@@ -3445,7 +3573,7 @@ function _renderSwapCatPills() {
   for (var j = 0; j < cats.length; j++) {
     var cat = cats[j];
     var isActive = (_swapActiveCat === cat);
-    h += '<button class="swap-cat-pill' + (isActive ? ' active' : '') + '" onclick="_swapSetCat(\'' + esc(cat).replace(/'/g, "\\'") + '\')">' + esc(cat) + '<span class="swap-cat-count">' + catSet[cat] + '</span></button>';
+    h += '<button class="swap-cat-pill' + (isActive ? ' active' : '') + '" onclick="_swapSetCat(\'' + escJsAttr(cat) + '\')">' + esc(cat) + '<span class="swap-cat-count">' + catSet[cat] + '</span></button>';
   }
   wrap.innerHTML = h;
 
@@ -3578,6 +3706,8 @@ function swapSelectProduct(filteredIdx) {
       name:  p.name,
       price: p.price,
       _cat:  p._cat || null,
+      iva: p._propio ? p.iva : undefined,
+      descripcion: p._propio ? p.descripcion : undefined,
       source: p._listSource || S.activePriceList
     }
   });

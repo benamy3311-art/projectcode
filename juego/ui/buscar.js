@@ -22,11 +22,21 @@
   'use strict';
 
   var _caja = null, _res = [], _i = 0, _antesFoco = null;
+  var _ventas = []; // ventas recientes de todas las cajas (se cargan al abrir)
+  function cargarVentas() {
+    if (!window.TiendaApp || !TiendaApp.listo) return;
+    TiendaApp.listo.then(function (db) { return db.ventas({ limite: 1500 }); }).then(function (vs) {
+      _ventas = vs || [];
+      var inp = _caja && _caja.querySelector('input');
+      if (inp && inp.value.trim().length >= 2) { _res = buscar(inp.value); _i = 0; pintar(); }
+    }, function () {});
+  }
 
   var SECCIONES = [
     ['wa', 'Chats'], ['seg', 'Seguimiento'], ['pagos', 'Pagos'], ['q', 'Cotizar'], ['ven', 'Vender'],
+    ['ven-hist', 'Historial de ventas'], ['ven-cli', 'Clientes'],
     ['c', 'Catálogo'], ['inv', 'Inventario'], ['rem', 'Recogidas'], ['cuadre', 'Cuadre de caja'],
-    ['jefe', 'Panel del jefe'], ['empresa', 'Mi empresa'], ['i', 'Calculadora IVA'], ['cambios', 'Cambios de precios']
+    ['jefe', 'Resumen del día'], ['empresa', 'Mi empresa'], ['i', 'Calculadora IVA'], ['cambios', 'Cambios de precios']
   ];
 
   function esc(s) { return window.esc ? window.esc(s) : String(s == null ? '' : s); }
@@ -48,7 +58,9 @@
 
     // Secciones (también con la caja vacía: es la forma rápida de ir)
     SECCIONES.forEach(function (s) {
-      var disponible = s[0] === 'seg' ? !!window.Seguimiento : s[0] === 'pagos' ? !!window.Pagos : s[0] === 'empresa' ? !!window.MiEmpresa && ['jefe', 'admin'].indexOf(window._slUserRol) >= 0 : s[0] === 'jefe' ? ['jefe', 'admin'].indexOf(window._slUserRol) >= 0 : !!document.getElementById('tab-' + s[0]) && !document.getElementById('tab-' + s[0]).hidden;
+      var tabVen = document.getElementById('tab-ven');
+      var venOk = !!tabVen && !tabVen.hidden;
+      var disponible = s[0] === 'seg' ? !!window.Seguimiento : s[0] === 'pagos' ? !!window.Pagos : s[0] === 'empresa' ? !!window.MiEmpresa && ['jefe', 'admin'].indexOf(window._slUserRol) >= 0 : s[0] === 'jefe' ? ['jefe', 'admin'].indexOf(window._slUserRol) >= 0 : (s[0] === 'ven-hist' || s[0] === 'ven-cli') ? venOk : !!document.getElementById('tab-' + s[0]) && !document.getElementById('tab-' + s[0]).hidden;
       if (disponible && (!q || coincide(s[1], q))) out.push({ grupo: 'Ir a', tipo: 'seccion', id: s[0], titulo: s[1], sub: '' });
     });
     if (!empieza) return out.slice(0, 8);
@@ -80,6 +92,27 @@
       });
     }
 
+    // Ventas registradas (número, cliente, documento o serial)
+    _ventas.filter(function (v) {
+      if (window.Tienda && Tienda.coincideVenta) return Tienda.coincideVenta(v, q);
+      var c = v.cliente || {};
+      return coincide(v.numero + ' ' + (c.nombre || ''), q) || (qd.length >= 5 && (digitos(c.documento).indexOf(qd) >= 0 || digitos(c.telefono).indexOf(qd) >= 0));
+    }).slice(0, 5).forEach(function (v) {
+      var sr = window.Tienda && Tienda.serialCoincidente ? Tienda.serialCoincidente(v, q) : '';
+      out.push({ grupo: 'Ventas', tipo: 'venta', id: v.id, titulo: v.numero + ' · ' + ((v.cliente || {}).nombre || 'Sin nombre'), sub: pesos(v.total) + (sr ? ' · S/N ' + sr : '') + (v.estado === 'anulada' ? ' · anulada' : '') + ' · ' + new Date(v.fecha).toLocaleDateString('es-CO'), venta: v });
+    });
+
+    // Garantías y proveedores (Bodega)
+    var bd = window.Bodega && window.Bodega.datos ? window.Bodega.datos() : null;
+    if (bd) {
+      bd.garantias.filter(function (g) { return !g._piiLocked && (coincide((g.cliente || '') + ' ' + (g.producto || '') + ' ' + (g.serial || ''), q) || (qd.length >= 7 && digitos(g.telefono).indexOf(qd) >= 0)); }).slice(0, 4).forEach(function (g) {
+        out.push({ grupo: 'Garantías', tipo: 'garantia', id: g.id, titulo: (g.cliente || 'Cliente') + ' · ' + (g.producto || ''), sub: ({ recibido: 'Recibido', revision: 'En revisión', proveedor: 'Con el proveedor', listo: 'Listo para entregar', entregado: 'Entregado', rechazada: 'No aplica' }[g.estado] || g.estado) + (g.serial ? ' · S/N ' + g.serial : '') });
+      });
+      bd.proveedores.filter(function (p) { return coincide((p.nombre || '') + ' ' + (p.contacto || '') + ' ' + (p.categorias || []).join(' '), q); }).slice(0, 3).forEach(function (p) {
+        out.push({ grupo: 'Proveedores', tipo: 'proveedor', id: p.id, titulo: p.nombre, sub: [p.contacto, p.telefono].filter(Boolean).join(' · ') });
+      });
+    }
+
     // Productos del catálogo activo (con existencias)
     var cat = typeof CATALOG !== 'undefined' && Array.isArray(CATALOG) ? CATALOG : [];
     if (typeof S !== 'undefined' && S.activePriceList === 'lago' && Array.isArray(S.catalogLago) && S.catalogLago.length) cat = S.catalogLago;
@@ -103,7 +136,7 @@
     var html = '', grupo = '';
     _res.forEach(function (r, k) {
       if (r.grupo !== grupo) { grupo = r.grupo; html += '<p class="bq-grupo">' + esc(grupo) + '</p>'; }
-      var accion = { seccion: 'Ir', chat: 'Abrir chat', cliente: 'Venderle', cotizacion: 'Cargar', producto: 'Agregar a la cotización' }[r.tipo];
+      var accion = { seccion: 'Ir', chat: 'Abrir chat', cliente: 'Venderle', cotizacion: 'Cargar', producto: 'Agregar a la cotización', venta: 'Ver recibo', garantia: 'Ver en Bodega', proveedor: 'Ver en Bodega' }[r.tipo];
       html += '<button type="button" class="bq-item' + (k === _i ? ' on' : '') + '" data-k="' + k + '" role="option" aria-selected="' + (k === _i) + '">'
         + '<span class="bq-txt"><b>' + esc(r.titulo) + '</b>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</span>'
         + (r.ex || '') + '<span class="bq-accion">' + accion + '</span></button>';
@@ -117,6 +150,9 @@
     if (!r) return;
     cerrar();
     if (r.tipo === 'seccion') {
+      if (r.id === 'ven-hist' && window.TiendaVender && window.TiendaVender.verHistorial) { window.TiendaVender.verHistorial(); return; }
+      if (r.id === 'ven-cli' && window.TiendaVender && window.TiendaVender.verClientes) { window.TiendaVender.verClientes(); return; }
+      if (r.id === 'ven' && window.TiendaVender && window.TiendaVender.verNueva) { window.TiendaVender.verNueva(); return; }
       var t = document.getElementById('tab-' + r.id);
       if (['seg', 'pagos', 'empresa', 'jefe'].indexOf(r.id) >= 0 || !t) switchTab(r.id); else t.click();
     } else if (r.tipo === 'chat') {
@@ -130,6 +166,11 @@
         if (ok && window.showToast) showToast('Agregado: ' + String(p.name).slice(0, 40), 'success');
         var tq2 = document.getElementById('tab-q'); if (tq2) tq2.click(); else switchTab('q');
       }
+    } else if (r.tipo === 'venta') {
+      if (window.TiendaVender && window.TiendaVender.verVenta) window.TiendaVender.verVenta(r.venta);
+    } else if (r.tipo === 'garantia' || r.tipo === 'proveedor') {
+      if (['jefe', 'admin', 'bodega'].indexOf(window._slUserRol) >= 0 && window.Bodega) window.Bodega.abrir(r.tipo === 'garantia' ? 'garantias' : 'proveedores');
+      else if (window.showToast) showToast(r.titulo + ' · ' + r.sub, 'info');
     } else if (r.tipo === 'cliente') {
       if (window.TiendaVender && window.TiendaVender.venderA) window.TiendaVender.venderA(r.cliente);
     }
@@ -137,6 +178,8 @@
 
   function abrir(texto) {
     if (!_caja) armar();
+    cargarVentas();
+    if (window.Bodega && window.Bodega.datos) window.Bodega.datos();
     _antesFoco = document.activeElement;
     _caja.hidden = false;
     var inp = _caja.querySelector('input');
@@ -160,7 +203,7 @@
     _caja.innerHTML = '<div class="bq-fondo" data-cerrar></div>'
       + '<div class="bq-caja" role="dialog" aria-modal="true" aria-label="Buscar">'
       + '<label class="bq-campo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/></svg>'
-      + '<input type="search" placeholder="Busca un cliente, celular, cotización, producto o sección" autocomplete="off" spellcheck="false" aria-label="Buscar" role="combobox" aria-expanded="true">'
+      + '<input type="search" placeholder="Busca un cliente, celular, serial, cotización, producto o sección" autocomplete="off" spellcheck="false" aria-label="Buscar" role="combobox" aria-expanded="true">'
       + '<kbd>Esc</kbd></label>'
       + '<div class="bq-res" role="listbox"></div>'
       + '<p class="bq-pie"><span><kbd>↑</kbd><kbd>↓</kbd> moverse</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Ctrl</kbd><kbd>K</kbd> desde cualquier pantalla</span></p>'

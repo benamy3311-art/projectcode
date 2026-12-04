@@ -1,0 +1,15 @@
+/* Existencias junto a cada producto (ui/existencias.js): menta = alcanza,
+   durazno = no alcanza para lo que se pide, rosa = no hay. */
+.ex { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
+.ex-ok { background: var(--menta-g, #CFEEDD); color: var(--menta-gt, #1F5A3C); }
+.ex-poco { background: var(--durazno-g, #FCE3CC); color: var(--durazno-gt, #6E4516); }
+.ex-no { background: var(--rosa-g, #F9D7E4); color: var(--rosa-gt, #6F2A47); }
+
+/* Nivel de oferta (ui/oferta-ui.js): A bodega, B confirmado hoy, C por confirmar, D sin dato */
+.of-nivel { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; border-radius: 999px; font-size: 10px; font-weight: 600; white-space: nowrap; vertical-align: middle; }
+.of-A, .of-B { background: var(--menta-g, #CFEEDD); color: var(--menta-gt, #1F5A3C); }
+.of-C { background: var(--durazno-g, #FCE3CC); color: var(--durazno-gt, #6E4516); }
+.of-D { background: var(--rosa-g, #F9D7E4); color: var(--rosa-gt, #6F2A47); }
+.of-lotengo { height: 22px; padding: 0 9px; border: 0; border-radius: 999px; background: var(--surface, #fff); color: var(--tinta, #141519); font: 600 11px var(--font); cursor: pointer; transition: transform .12s; }
+.of-lotengo:active { transform: scale(.96); }
+.of-lotengo:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }

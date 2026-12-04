@@ -100,6 +100,7 @@
   <link rel="stylesheet" href="assets/css/tacto.css">
   <link rel="stylesheet" href="assets/css/estilos.css">
   <link rel="stylesheet" href="assets/css/secciones.css">
+  <link rel="stylesheet" href="assets/css/bot.css">
   <link rel="stylesheet" href="assets/css/prueba.css">
   <link rel="stylesheet" href="assets/css/liquido.css">
 </head>
@@ -300,6 +301,32 @@
             </div>
             <div class="msg msg-entra" data-paso="4"><p>Listo, ¿me lo apartas? Paso a las 4.</p><time>10:42</time></div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Bot: una conversación de WhatsApp con el catálogo de ejemplo ── -->
+    <section class="seccion bot" id="bot" aria-labelledby="titulo-bot">
+      <div class="bot-panel">
+        <div class="bot-texto">
+          <p class="etiqueta revela">Demo · el bot de WhatsApp</p>
+          <h2 id="titulo-bot" class="titulo-seccion revela">Escríbele al bot.</h2>
+          <p class="cuerpo revela">Pídele un equipo como se lo pedirías a una persona: para qué lo usa y cuánto quiere invertir. Responde con el catálogo de la tienda y arma la cotización.</p>
+          <p class="bot-nota">Demo con un catálogo de ejemplo. El asistente real usa IA con el catálogo de tu tienda; aquí las respuestas siguen reglas fijas y no salen de esta página.</p>
+        </div>
+        <div class="bot-chat" aria-label="Conversación de demostración">
+          <div class="bot-cabeza">
+            <span class="avatar" aria-hidden="true">AT</span>
+            <span><b>Asistente de la tienda</b><small>en línea</small></span>
+            <span class="bot-etiqueta">Demo</span>
+          </div>
+          <div class="bot-log" id="bot-log" role="log" aria-live="polite"></div>
+          <div class="bot-sugerencias" id="bot-sugerencias"></div>
+          <form class="bot-entrada" id="bot-form" autocomplete="off">
+            <label class="solo-lector" for="bot-texto">Escribe un mensaje</label>
+            <input id="bot-texto" type="text" placeholder="Ej: PC para diseño, 5 millones" maxlength="300">
+            <button type="submit">Enviar</button>
+          </form>
         </div>
       </div>
     </section>
@@ -776,5 +803,7 @@
   <script src="assets/js/tacto.js"></script>
   <script src="assets/js/app.js" defer></script>
   <script src="assets/js/liquido.js" defer></script>
+  <script src="demo/domain/agent-tools.js?v=1.56.1" defer></script>
+  <script src="assets/js/bot-demo.js?v=1" defer></script>
 </body>
 </html>

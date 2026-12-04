@@ -74,6 +74,7 @@ const T = {
           <button class="note-btn" onclick="toggleNote(${i})">+ nota</button>
           ${comboBtn}
         </div>
+        ${item.descripcion ? `<div class="item-detalle">${esc(item.descripcion)}</div>` : ''}
         <input class="note-inp" id="note-${i}" style="display:${nd}" value="${esc(item.note)}"
           placeholder="Ej: incluye instalación..." oninput="dispatch({type:'UPDATE_NOTE',index:${i},note:this.value})">
       </div>
@@ -249,7 +250,7 @@ const T = {
   // ── Cotización: bloque de condiciones (columna izquierda del pie) ──
   // `groups` viene de computeWarrantyGroups(): 1 grupo → línea simple;
   // varios → desglose con viñetas (Monitores / Portátiles / Demás productos).
-  quoteCond(validez, groups) {
+  quoteCond(validez, groups, avisoPrecio) {
     const icoCheck = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>';
     const icoClock = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3 1.8"/></svg>';
     const gs = (groups && groups.length) ? groups : [{ term: '12 meses', byMaker: false }];
@@ -273,6 +274,7 @@ const T = {
       <div class="qcond-list">
         <div class="qcond-item">${icoCheck}<span>${garantiaHtml}</span></div>
         <div class="qcond-item">${icoClock}<span><strong>Validez:</strong> ${esc(validez)}</span></div>
+        ${avisoPrecio ? `<div class="qcond-item">${icoClock}<span>${esc(avisoPrecio)}</span></div>` : ''}
       </div>
       <div class="no-envio${S.incluyeEnvio ? ' si-envio' : ''}" onclick="toggleEnvio()" style="cursor:pointer">${icoTruck}<span>${envioTxt}</span></div>
       <div class="gracias">Gracias por su preferencia</div>

@@ -97,6 +97,20 @@
     return typeof v === 'string' && /^\d{6,20}$/.test(v);
   }
 
+  // Usuario con nombre de usuario de WhatsApp (sin número a la vista): Meta
+  // manda su BSUID ("CO.1349…") en from_user_id. Se reconoce por el prefijo
+  // de país y el punto; sirve como ID de documento (no lleva '/').
+  function userIdValido(v) {
+    return typeof v === 'string' && /^[A-Za-z]{2,3}\.[A-Za-z0-9_-]{4,100}$/.test(v);
+  }
+  // Quién escribió: el número si viene, si no su BSUID
+  function remitenteDe(msg) {
+    if (waIdValido(msg.from)) return msg.from;
+    if (userIdValido(msg.from_user_id)) return msg.from_user_id;
+    if (userIdValido(msg.user_id)) return msg.user_id;
+    return '';
+  }
+
   // ID del mensaje de Meta ("wamid.HBgM..."). Es el ID del documento del
   // mensaje: Firestore no admite '/', ni '.' o '..', ni __nombres__ reservados.
   function wamidValido(v) {
@@ -160,13 +174,14 @@
   // Un mensaje de Meta -> mensaje propio, o null si no sirve.
   function mensajeDe(msg, nombres, phoneNumberId, ahora) {
     if (!msg || typeof msg !== 'object') return null;
-    if (!waIdValido(msg.from) || !wamidValido(msg.id)) return null;
+    var quien = remitenteDe(msg);
+    if (!quien || !wamidValido(msg.id)) return null;
 
     var tipoMeta = str(msg.type);
     var m = {
       wamid: msg.id,
-      waId: msg.from,
-      nombre: cortar(nombres[msg.from] || '', MAX_NOMBRE),
+      waId: quien,
+      nombre: cortar(nombres[quien] || nombres[msg.from_user_id] || '', MAX_NOMBRE),
       phoneNumberId: phoneNumberId,
       tipo: 'otro',
       texto: '',
@@ -208,7 +223,14 @@
     // Cualquier otro tipo ('unsupported', 'system', 'order'...) queda como
     // 'otro' sin texto: no se pierde el aviso de que el cliente escribió.
 
+    // Respondió citando un mensaje, o reaccionó a uno: se guarda a cuál
+    var citaOk = function (v) { return wamidValido(v) && /^wamid\./.test(v); };
+    var ctxId = msg.context && msg.context.id;
+    if (citaOk(ctxId)) m.respondeA = ctxId;
+    if (m.tipo === 'reaction' && msg.reaction && citaOk(msg.reaction.message_id)) m.reaccionA = msg.reaction.message_id;
+
     m.texto = cortar(m.texto, MAX_TEXTO);
+    if (!waIdValido(quien)) m.sinNumero = true; // usa nombre de usuario: no hay número
     return m;
   }
 
@@ -216,12 +238,19 @@
     if (!st || typeof st !== 'object' || !wamidValido(st.id)) return null;
     var e = str(st.status);
     if (['sent', 'delivered', 'read', 'failed'].indexOf(e) === -1) return null;
-    return {
+    var r = {
       wamid: st.id,
-      waId: waIdValido(st.recipient_id) ? st.recipient_id : '',
+      waId: waIdValido(st.recipient_id) ? st.recipient_id : userIdValido(st.recipient_user_id) ? st.recipient_user_id : '',
       estado: e,
       at: aMs(st.timestamp, ahora)
     };
+    // Motivo del fallo según Meta (código y título; el detalle no se guarda)
+    var er = e === 'failed' && Array.isArray(st.errors) ? st.errors[0] : null;
+    if (er && /^\d{1,7}$/.test(String(er.code))) {
+      r.errorCodigo = Number(er.code);
+      r.errorTexto = cortar(str(er.title || er.message), 200);
+    }
+    return r;
   }
 
   // El JSON que manda Meta al webhook -> mensajes y estados propios.
@@ -235,56 +264,131 @@
   function normalizar(payload, opts) {
     opts = opts || {};
     var ahora = typeof opts.ahora === 'number' ? opts.ahora : Date.now();
-    var fuera = { mensajes: [], estados: [], descartados: 0 };
+    // motivos: por qué se descartó cada cosa (solo nombres de campos, nunca
+    // números ni textos): sirve para diagnosticar desde el log de Vercel.
+    var fuera = { mensajes: [], estados: [], descartados: 0, motivos: {}, historial: null };
+    function motivo(k) { fuera.motivos[k] = (fuera.motivos[k] || 0) + 1; }
     if (!payload || payload.object !== 'whatsapp_business_account') return fuera;
     var entradas = Array.isArray(payload.entry) ? payload.entry : [];
 
     entradas.forEach(function (en) {
       var cambios = en && Array.isArray(en.changes) ? en.changes : [];
       cambios.forEach(function (ch) {
-        if (!ch || ch.field !== 'messages' || !ch.value) return;
+        if (!ch || !ch.value || CAMPOS.indexOf(ch.field) === -1) return;
         var v = ch.value;
         var pnid = str(v.metadata && v.metadata.phone_number_id);
+
+        // Coexistencia (WHATSAPP_CONEXION.md): lo que la tienda escribe desde
+        // la app del celular y el historial de antes de conectar.
+        if (ch.field !== 'messages') {
+          if (opts.phoneNumberId && pnid !== opts.phoneNumberId) { fuera.descartados++; motivo('otro-numero'); return; }
+          if (ch.field === 'smb_message_echoes') ecos(v, pnid);
+          else historial(v, pnid);
+          return;
+        }
+
         var msgs = Array.isArray(v.messages) ? v.messages : [];
         var sts = Array.isArray(v.statuses) ? v.statuses : [];
 
         if (opts.phoneNumberId && pnid !== opts.phoneNumberId) {
           fuera.descartados += msgs.length + sts.length;
+          if (msgs.length + sts.length) motivo('otro-numero');
           return;
         }
 
         var nombres = {};
         (Array.isArray(v.contacts) ? v.contacts : []).forEach(function (c) {
-          if (c && waIdValido(c.wa_id)) nombres[c.wa_id] = str(c.profile && c.profile.name);
+          if (!c) return;
+          var nom = str(c.profile && c.profile.name);
+          if (waIdValido(c.wa_id)) nombres[c.wa_id] = nom;
+          if (userIdValido(c.user_id)) nombres[c.user_id] = nom;
         });
 
         msgs.forEach(function (msg) {
           var m = mensajeDe(msg, nombres, pnid, ahora);
-          if (m) fuera.mensajes.push(m); else fuera.descartados++;
+          if (m) fuera.mensajes.push(m);
+          else {
+            fuera.descartados++;
+            motivo(!msg || typeof msg !== 'object' ? 'mensaje-vacio'
+              : !remitenteDe(msg) ? 'remitente(' + Object.keys(msg).filter(function (k) { return /^[a-z_]{1,30}$/.test(k); }).sort().join(',') + ')'
+              : 'id-mensaje');
+          }
         });
         sts.forEach(function (st) {
           var e = estadoDe(st, ahora);
-          if (e) fuera.estados.push(e); else fuera.descartados++;
+          if (e) fuera.estados.push(e);
+          else { fuera.descartados++; motivo('estado-' + String((st && st.status) || '').replace(/[^a-z_]/g, '').slice(0, 20)); }
         });
       });
     });
 
+    // Mensaje enviado por la tienda (eco o historial): se arma como si lo
+    // hubiera escrito el cliente, para reusar mensajeDe, y se marca la salida.
+    function deLaTienda(msg, cliente, pnid, origen) {
+      var copia = Object.assign({}, msg, { from: cliente });
+      delete copia.from_user_id; delete copia.user_id;
+      var m = mensajeDe(copia, {}, pnid, ahora);
+      if (!m) return null;
+      m.dir = 'out';
+      m.origen = origen;
+      return m;
+    }
+
+    function ecos(v, pnid) {
+      (Array.isArray(v.message_echoes) ? v.message_echoes : []).forEach(function (e) {
+        var m = e && waIdValido(e.to) ? deLaTienda(e, e.to, pnid, 'celular') : null;
+        if (m) fuera.mensajes.push(m);
+        else { fuera.descartados++; motivo('eco'); }
+      });
+    }
+
+    function historial(v, pnid) {
+      var h = fuera.historial || (fuera.historial = { progreso: null, fase: null, error: null });
+      var tandas = Array.isArray(v.history) ? v.history : [];
+      [v].concat(tandas).forEach(function (t) {
+        var er = t && Array.isArray(t.errors) ? t.errors[0] : null;
+        if (er && /^\d{1,9}$/.test(String(er.code))) h.error = Number(er.code);
+      });
+      tandas.forEach(function (t) {
+        var md = (t && t.metadata) || {};
+        if (typeof md.progress === 'number') h.progreso = Math.max(h.progreso || 0, Math.min(100, md.progress));
+        if (typeof md.phase === 'number') h.fase = Math.max(h.fase || 0, md.phase);
+        (Array.isArray(t && t.threads) ? t.threads : []).forEach(function (hilo) {
+          var cliente = hilo && str(hilo.id);
+          if (!waIdValido(cliente)) { fuera.descartados++; motivo('historial-hilo'); return; }
+          (Array.isArray(hilo.messages) ? hilo.messages : []).forEach(function (msg) {
+            var m = msg && str(msg.from) === cliente ? mensajeDe(msg, {}, pnid, ahora) : deLaTienda(msg || {}, cliente, pnid, 'historial');
+            if (m) { m.origen = 'historial'; fuera.mensajes.push(m); }
+            else { fuera.descartados++; motivo('historial-mensaje'); }
+          });
+        });
+      });
+    }
+
     fuera.mensajes.sort(function (a, b) { return a.at - b.at; });
     return fuera;
   }
+
+  // Campos del webhook que se procesan (los dos últimos, con coexistencia)
+  var CAMPOS = ['messages', 'smb_message_echoes', 'history'];
 
   // ── Documentos de Firestore ─────────────────────────────────
 
   // wa_conversations/{waId}/mensajes/{wamid}
   function datosMensaje(m, recibidoAt) {
     var d = {
-      dir: 'in',
+      dir: m.dir === 'out' ? 'out' : 'in',
       tipo: m.tipo,
       texto: m.texto,
       at: m.at,
       recibidoAt: typeof recibidoAt === 'number' ? recibidoAt : m.at
     };
     if (m.mediaId) d.mediaId = m.mediaId;
+    if (m.respondeA) d.respondeA = m.respondeA;
+    if (m.reaccionA) d.reaccionA = m.reaccionA;
+    if (m.origen === 'celular' || m.origen === 'historial') d.origen = m.origen;
+    if (d.dir === 'out') d.enviadoPor = m.origen === 'celular' ? 'Desde el celular' : 'Historial';
+    if (m.origen === 'celular') d.estado = 'sent';
     return d;
   }
 
@@ -302,6 +406,7 @@
     };
     // Sin nombre en este mensaje, no se pisa el que ya estaba guardado.
     if (m.nombre) d.nombre = m.nombre;
+    if (m.sinNumero) d.sinNumero = true; // nombre de usuario: no se ve su número
     return d;
   }
 
@@ -338,6 +443,7 @@
     resumen: resumen,
     // Para los tests.
     _waIdValido: waIdValido,
+    _userIdValido: userIdValido,
     _wamidValido: wamidValido,
     _igualSeguro: igualSeguro,
     _cortar: cortar,

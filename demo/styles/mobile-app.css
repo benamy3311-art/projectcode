@@ -1,37 +1,33 @@
 /* ═══════════════════════════════════════════════════════════════════
-   SPEEDLOGIC · CAPA MÓVIL NATIVA  (solo ≤ 768px)
+   PROJECTCODE · CAPA MÓVIL NATIVA  (Chat-First · solo ≤ 1024px)
    ───────────────────────────────────────────────────────────────────
-   Convierte la vista móvil en una app nativa: barra inferior flotante
-   estilo "liquid glass", hoja "Más", cabecera nativa, safe-areas y
-   medidas de app.  Se carga DESPUÉS de styles.css, así que sus reglas
-   móviles ganan por orden.
+   Re-estructurada para priorizar Chats como pantalla principal, seguir
+   GUSTO.md / MOVIL.md (registro sereno, listas con raya, un solo acento
+   en tinta, zona del pulgar) y eliminar la zona muerta 769–1024px.
 
-   ⚠️  TODO el estilo real vive dentro de @media (max-width:768px).
-       Lo único fuera del media query es ocultar los 4 componentes
-       NUEVOS (que no existen en el diseño de escritorio), por lo que
-       la versión PC/tablet queda 100 % idéntica.
+   ⚠️  TODO el estilo real vive dentro de @media (max-width:1024px).
+       En escritorio (≥ 1025px) la versión PC (riel.css / chats-pc.css)
+       queda 100 % idéntica.
 ═══════════════════════════════════════════════════════════════════ */
 
-/* Chrome móvil: oculto por defecto en cualquier ancho (elementos nuevos,
-   sin efecto sobre el desktop). Se reactiva dentro del media query. */
 .mobtopbar,
 .mobnav,
 .mobsheet,
 .mobsheet-backdrop,
-.sb-close-mob {
+.sb-close-mob,
+.wa-ficha-btn,
+.wa-ctx-backdrop {
   display: none;
 }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 1024px) {
 
-  /* ── Tokens de la capa móvil ─────────────────────────────────── */
   :root {
-    --mtb-h: 52px;      /* alto barra superior (sin safe-area) */
-    --mnav-h: 62px;     /* alto barra inferior (sin safe-area) */
-    --mnav-gap: 12px;   /* margen flotante de la barra inferior */
+    --mtb-h: 52px;
+    --mnav-h: 60px;
+    --mnav-gap: 12px;
   }
 
-  /* ── Marco de app: chrome fijo, contenido con scroll propio ──── */
   html,
   body {
     height: 100%;
@@ -42,9 +38,31 @@
   }
 
   .app {
+    display: flex;
+    flex-direction: column;
     height: 100vh;
     height: 100dvh;
     min-height: 0;
+  }
+
+  /* Cajón del formulario: deslizable también en 769–1024px (sin columna fija) */
+  .sb {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 360px;
+    max-width: 90vw;
+    z-index: var(--z-modal, 1100);
+    transform: translateX(-100%);
+    transition: transform 0.28s var(--ease);
+    box-shadow: var(--shadow-xl);
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .sb.open {
+    transform: translateX(0);
   }
 
   .pv {
@@ -56,31 +74,32 @@
     padding-bottom: calc(var(--mnav-h) + (var(--mnav-gap) * 2) + env(safe-area-inset-bottom, 0px));
   }
 
-  /* La navegación pasa a las barras nativas: se ocultan las de escritorio */
+  /* Ocultar chrome de escritorio */
   .pv-top,
   .tabs,
   .mobile-toggle {
     display: none !important;
   }
 
-  /* Los paneles scrollean por dentro con inercia; nada de rebote raro */
   .qpanel,
   .cpanel,
   .ivapanel,
   .clist,
   .sb-body,
-  .mobsheet {
+  .mobsheet,
+  .wa-convs,
+  .wa-msgs,
+  .wa-ctx {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior: contain;
   }
 
-  /* Sub-navegación del hub Admin: que respire bajo la cabecera */
   #adminSubnav {
     padding-top: 8px;
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     BARRA SUPERIOR NATIVA
+     BARRA SUPERIOR CONTEXTUAL
   ═══════════════════════════════════════════════════════════════ */
   .mobtopbar {
     display: flex;
@@ -89,22 +108,22 @@
     left: 0;
     right: 0;
     height: calc(var(--mtb-h) + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) 14px 0;
+    padding: env(safe-area-inset-top, 0px) 14px 0 16px;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     z-index: 700;
-    background: rgba(255, 255, 255, 0.72);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    backdrop-filter: saturate(180%) blur(20px);
-    border-bottom: 1px solid rgba(17, 24, 39, 0.06);
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--linea, rgba(20, 21, 25, 0.07));
   }
 
   .mtb-title {
-    font-size: 18px;
-    font-weight: 800;
+    font-size: 19px;
+    font-weight: 600;
     letter-spacing: -0.02em;
-    color: var(--gray-900);
+    color: var(--tinta, #141519);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -117,60 +136,67 @@
     flex-shrink: 0;
   }
 
+  /* Acciones exclusivas de Cotización: ocultas en Chats y resto de vistas */
+  .mtb-only-q {
+    display: none !important;
+  }
+  body[data-vista="q"] .mtb-only-q {
+    display: inline-flex !important;
+  }
+  body.lite-user .mtb-hist {
+    display: none !important;
+  }
+
   .mtb-btn {
     width: 40px;
     height: 40px;
-    border-radius: 50%;
+    border-radius: 999px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     background: transparent;
     border: none;
-    color: var(--gray-700);
+    color: var(--tinta-2, #50535E);
     position: relative;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background 0.15s var(--ease);
+    transition: background 0.15s var(--ease), transform 0.12s var(--ease);
   }
 
   .mtb-btn:active {
-    background: rgba(17, 24, 39, 0.07);
+    background: var(--hundido, #F2F3F6);
+    transform: scale(0.94);
   }
 
   .mtb-btn svg {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 2;
+    stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
   .mtb-badge {
     position: absolute;
-    top: 3px;
-    right: 3px;
+    top: 4px;
+    right: 4px;
     min-width: 16px;
     height: 16px;
     padding: 0 4px;
-    border-radius: 8px;
-    background: var(--blue);
+    border-radius: 999px;
+    background: var(--tinta, #141519);
     color: #fff;
     font-size: 10px;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 16px;
     text-align: center;
     box-sizing: border-box;
-    border: 1.5px solid rgba(255, 255, 255, 0.9);
+    font-variant-numeric: tabular-nums;
   }
 
-  /* Ocultar acciones que el rol lite no debe ver (espeja styles.css) */
-  body.lite-user .mtb-hist {
-    display: none;
-  }
-
-  /* Botón de cierre del formulario (cajón a pantalla completa) */
+  /* Botón de cierre del formulario (.sb) */
   .sb-close-mob {
     display: inline-flex;
     position: absolute;
@@ -180,32 +206,33 @@
     height: 38px;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
-    background: rgba(17, 24, 39, 0.06);
+    border-radius: 999px;
+    background: var(--hundido, #F2F3F6);
     border: none;
-    color: var(--gray-700);
+    color: var(--tinta, #141519);
     z-index: 5;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background 0.15s var(--ease);
+    transition: background 0.15s var(--ease), transform 0.12s var(--ease);
   }
 
   .sb-close-mob:active {
-    background: rgba(17, 24, 39, 0.14);
+    background: var(--gray-200, #E7E8EE);
+    transform: scale(0.94);
   }
 
   .sb-close-mob svg {
-    width: 20px;
-    height: 20px;
+    width: 19px;
+    height: 19px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 2.2;
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     BARRA INFERIOR · LIQUID GLASS
+     BARRA INFERIOR FLOTANTE · GUSTO SERENO (ZONA DEL PULGAR)
   ═══════════════════════════════════════════════════════════════ */
   .mobnav {
     display: flex;
@@ -220,20 +247,20 @@
     justify-content: space-between;
     padding: 5px 6px;
     z-index: 700;
-    border-radius: 26px;
-    background: rgba(255, 255, 255, 0.60);
-    -webkit-backdrop-filter: saturate(200%) blur(28px);
-    backdrop-filter: saturate(200%) blur(28px);
-    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    -webkit-backdrop-filter: saturate(160%) blur(22px);
+    backdrop-filter: saturate(160%) blur(22px);
     box-shadow:
-      0 12px 34px rgba(16, 24, 40, 0.16),
-      0 4px 12px rgba(16, 24, 40, 0.10),
-      inset 0 1px 0 rgba(255, 255, 255, 0.70);
+      0 2px 4px rgba(20, 20, 40, 0.05),
+      0 12px 32px rgba(20, 20, 40, 0.10),
+      inset 0 0 0 1px rgba(20, 21, 25, 0.05);
   }
 
   .mobnav-item {
     flex: 1 1 0;
     min-width: 0;
+    min-height: 48px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -242,17 +269,17 @@
     padding: 4px 2px;
     border: none;
     background: transparent;
-    color: var(--gray-500);
+    color: var(--tinta-3, #6B6E79);
     font-family: var(--font);
     cursor: pointer;
     position: relative;
-    border-radius: 16px;
+    border-radius: 999px;
     -webkit-tap-highlight-color: transparent;
-    transition: color 0.18s var(--ease), transform 0.12s var(--ease);
+    transition: color 0.16s var(--ease), transform 0.12s var(--ease);
   }
 
   .mobnav-item:active {
-    transform: scale(0.92);
+    transform: scale(0.94);
   }
 
   .mobnav-ico {
@@ -260,64 +287,70 @@
   }
 
   .mobnav-ico svg {
-    width: 24px;
-    height: 24px;
+    width: 21px;
+    height: 21px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 2;
+    stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
   .mobnav-lbl {
-    font-size: 10px;
-    font-weight: 600;
+    font-size: 10.5px;
+    font-weight: 500;
     letter-spacing: -0.01em;
     line-height: 1;
+    white-space: nowrap;
   }
 
   .mobnav-item.active {
-    color: var(--blue);
+    color: var(--tinta, #141519);
   }
 
   .mobnav-item.active .mobnav-lbl {
-    font-weight: 700;
+    font-weight: 600;
   }
 
   .mobnav-item.active::before {
     content: '';
     position: absolute;
-    inset: 3px 8px;
-    background: rgba(37, 99, 235, 0.10);
-    border-radius: 14px;
+    inset: 2px 3px;
+    background: var(--hundido, #F2F3F6);
+    border-radius: 999px;
     z-index: -1;
   }
 
-  /* Badge (Recogidas) */
+  /* Badges */
   .mobnav-badge {
     position: absolute;
-    top: 1px;
-    left: 56%;
+    top: 3px;
+    left: 55%;
     min-width: 16px;
     height: 16px;
-    padding: 0 4px;
-    border-radius: 8px;
-    background: var(--red);
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #16A34A;
     color: #fff;
     font-size: 10px;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 16px;
     text-align: center;
     box-sizing: border-box;
-    border: 1.5px solid rgba(255, 255, 255, 0.9);
+    font-variant-numeric: tabular-nums;
+    align-items: center;
+    justify-content: center;
   }
 
-  /* Botón central elevado · acción primaria "Cotizar" */
+  .mobnav-badge-soft {
+    background: var(--durazno-g, #FCE3CC);
+    color: var(--durazno-gt, #6E4516);
+  }
+
+  /* Botón central · único acento en tinta */
   .mobnav-center {
     flex: 0 0 auto;
-    justify-content: flex-start;
-    padding-left: 6px;
-    padding-right: 6px;
+    padding: 2px 6px;
   }
 
   .mobnav-center::before {
@@ -325,55 +358,51 @@
   }
 
   .mobnav-fab {
-    width: 54px;
-    height: 40px;
-    margin-top: -16px;
-    margin-bottom: 3px;
-    border-radius: 17px;
+    width: 44px;
+    height: 32px;
+    border-radius: 999px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: var(--grad-blue);
+    background: var(--tinta, #141519);
     color: #fff;
-    box-shadow:
-      0 8px 20px rgba(37, 99, 235, 0.42),
-      inset 0 1px 0 rgba(255, 255, 255, 0.40);
+    box-shadow: var(--sombra-toque, 0 2px 8px rgba(20, 20, 40, 0.16));
     transition: transform 0.12s var(--ease);
   }
 
   .mobnav-center:active .mobnav-fab {
-    transform: scale(0.94);
+    transform: scale(0.93);
   }
 
   .mobnav-fab svg {
-    width: 26px;
-    height: 26px;
+    width: 19px;
+    height: 19px;
     fill: none;
     stroke: #fff;
-    stroke-width: 2.4;
+    stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
   .mobnav-center .mobnav-lbl {
-    color: var(--blue);
-    font-weight: 700;
+    color: var(--tinta, #141519);
+    font-weight: 600;
   }
 
   /* ═══════════════════════════════════════════════════════════════
-     HOJA "MÁS" · BOTTOM SHEET
+     HOJA "IR A" · LISTAS LIMPIAS POR GRUPO (GUSTO.md)
   ═══════════════════════════════════════════════════════════════ */
   .mobsheet-backdrop {
     display: block;
     position: fixed;
     inset: 0;
     z-index: 1000;
-    background: rgba(17, 24, 39, 0.34);
+    background: rgba(20, 21, 25, 0.30);
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.28s var(--ease);
+    transition: opacity 0.24s var(--ease);
   }
 
   .mobsheet-backdrop.on {
@@ -388,17 +417,14 @@
     right: 0;
     bottom: 0;
     z-index: 1001;
-    padding: 8px 16px calc(18px + env(safe-area-inset-bottom, 0px));
-    background: rgba(250, 250, 252, 0.86);
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
-    backdrop-filter: saturate(180%) blur(24px);
-    border-top-left-radius: 26px;
-    border-top-right-radius: 26px;
-    border-top: 1px solid rgba(255, 255, 255, 0.6);
-    box-shadow: 0 -14px 44px rgba(16, 24, 40, 0.20);
+    padding: 10px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface, #FFFFFF);
+    border-top-left-radius: 28px;
+    border-top-right-radius: 28px;
+    box-shadow: 0 -10px 36px rgba(20, 20, 40, 0.14);
     transform: translateY(105%);
-    transition: transform 0.36s var(--ease-out);
-    max-height: 84dvh;
+    transition: transform 0.30s var(--ease-out);
+    max-height: 85dvh;
     overflow-y: auto;
   }
 
@@ -407,112 +433,545 @@
   }
 
   .mobsheet-grab {
-    width: 40px;
-    height: 5px;
-    border-radius: 3px;
-    background: rgba(17, 24, 39, 0.18);
-    margin: 4px auto 12px;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(20, 21, 25, 0.16);
+    margin: 2px auto 14px;
+  }
+
+  .mobsheet-hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 4px 12px;
   }
 
   .mobsheet-title {
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--gray-500);
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--tinta, #141519);
+  }
+
+  .mobsheet-rol {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
     text-transform: uppercase;
-    letter-spacing: 1.4px;
-    text-align: center;
-    margin-bottom: 14px;
+    letter-spacing: 0.06em;
+    color: var(--tinta-3, #6B6E79);
   }
 
-  .mobsheet-grid {
+  .mobsheet-body {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
+    gap: 18px;
   }
 
-  .mobsheet-item {
+  .mobsheet-group {
+    display: grid;
+    gap: 4px;
+  }
+
+  .mobsheet-group-lbl {
+    padding: 0 4px 4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--tinta-3, #6B6E79);
+  }
+
+  .mobsheet-list {
     display: flex;
     flex-direction: column;
+  }
+
+  .mobsheet-row {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 78px;
-    padding: 12px 4px;
-    border: none;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.62);
-    color: var(--gray-700);
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 6px;
+    border: 0;
+    border-top: 1px solid var(--linea, rgba(20, 21, 25, 0.07));
+    background: transparent;
+    color: var(--tinta, #141519);
     font-family: var(--font);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    text-align: center;
+    font-size: 15px;
+    font-weight: 500;
+    text-align: left;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    box-shadow: inset 0 0 0 1px rgba(17, 24, 39, 0.05);
-    transition: transform 0.12s var(--ease), background 0.15s var(--ease);
+    transition: background 0.14s var(--ease);
   }
 
-  .mobsheet-item:active {
-    background: rgba(37, 99, 235, 0.10);
-    transform: scale(0.95);
+  .mobsheet-row:first-child {
+    border-top: 0;
   }
 
-  .mobsheet-item svg {
-    width: 24px;
-    height: 24px;
+  .mobsheet-row:active {
+    background: var(--hundido, #F2F3F6);
+    border-radius: 12px;
+  }
+
+  .mobsheet-row.on {
+    font-weight: 600;
+  }
+
+  .mobsheet-row.on .mobsheet-row-ico {
+    background: var(--tinta, #141519);
+    color: #fff;
+  }
+
+  .mobsheet-row.danger {
+    color: var(--red, #8C2A2A);
+  }
+
+  .mobsheet-row-ico {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--hundido, #F2F3F6);
+    color: var(--tinta-2, #50535E);
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+  }
+
+  .mobsheet-row.danger .mobsheet-row-ico {
+    background: var(--red-lt, #F9DCDC);
+    color: var(--red, #8C2A2A);
+  }
+
+  .mobsheet-row-ico svg {
+    width: 17px;
+    height: 17px;
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.9;
+    stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
-  .mobsheet-item.mobsheet-danger {
-    color: var(--red);
+  .mobsheet-row-lbl {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .mobsheet-item[hidden] {
+  .mobsheet-count {
+    flex: none;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--hundido, #F2F3F6);
+    color: var(--tinta, #141519);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-grid;
+    place-items: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mobsheet-chev {
+    flex: none;
+    color: var(--gray-400, #8E919C);
+    display: inline-flex;
+  }
+
+  .mobsheet-chev svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     CHATS EN MÓVIL · PANTALLA PRINCIPAL + HILO INMERSIVO
+  ═══════════════════════════════════════════════════════════════ */
+  #panel-wa.wa-panel {
+    background: var(--surface, #FFFFFF);
+    height: 100%;
+  }
+
+  .wa-box {
+    position: relative;
+    height: 100%;
+    grid-template-columns: 1fr;
+    background: var(--surface, #FFFFFF);
+  }
+
+  .wa-list {
+    border-right: 0;
+    background: var(--surface, #FFFFFF);
+  }
+
+  /* En móvil #mobTopbar ya dice "Chats": dejamos la cabecera de lista compacta */
+  .wa-list-hdr {
+    padding: 8px 16px 4px;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .wa-list-title {
     display: none;
   }
 
-  /* ── Ajustes finos de tacto en móvil (targets ≥ 44px cómodos) ── */
+  .wa-live {
+    background: var(--hundido, #F2F3F6);
+    color: var(--tinta-2, #50535E);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  /* Buscador de chats visible en móvil */
+  .wa-buscar {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 14px 8px;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--hundido, #F2F3F6);
+    color: var(--tinta-3, #6B6E79);
+  }
+
+  .wa-buscar input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    font: 400 15px var(--font);
+    color: var(--tinta, #141519);
+    outline: none;
+    padding: 0;
+    min-height: 0;
+  }
+
+  .wa-buscar input:focus {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .wa-buscar:focus-within {
+    box-shadow: 0 0 0 1.5px var(--tinta, #141519);
+    background: var(--surface, #FFFFFF);
+  }
+
+  .wa-convs {
+    padding: 0 6px 12px;
+  }
+
+  .wa-conv {
+    padding: 12px 10px;
+    border-radius: 14px;
+    border-bottom: 1px solid var(--linea, rgba(20, 21, 25, 0.06));
+  }
+
+  .wa-conv:last-child {
+    border-bottom: 0;
+  }
+
+  .wa-conv.sel {
+    background: var(--hundido, #F2F3F6);
+  }
+
+  .wa-av {
+    width: 42px;
+    height: 42px;
+    font-size: 13.5px;
+    flex: none;
+  }
+
+  .wa-conv-top b {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--tinta, #141519);
+  }
+
+  .wa-conv-txt {
+    font-size: 13.5px;
+    color: var(--tinta-2, #50535E);
+  }
+
+  .wa-conv-tags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 5px;
+  }
+
+  .wa-conv-tags .wa-nl {
+    margin-left: auto;
+  }
+
+  .wa-atiende {
+    font-size: 11.5px;
+    color: var(--tinta-3, #6B6E79);
+    white-space: nowrap;
+  }
+
+  /* ── Hilo abierto: ocupa el 100 % de la pantalla sin chrome encima ── */
+  .wa-hilo {
+    display: none;
+    background: var(--hundido, #F2F3F6);
+  }
+
+  .wa-box.con-hilo .wa-list {
+    display: none;
+  }
+
+  .wa-box.con-hilo .wa-hilo {
+    display: flex;
+    height: 100%;
+  }
+
+  body[data-vista="wa"].mob-en-hilo .mobtopbar,
+  body[data-vista="wa"].mob-en-hilo .mobnav,
+  body[data-vista="wa"]:has(.wa-box.con-hilo) .mobtopbar,
+  body[data-vista="wa"]:has(.wa-box.con-hilo) .mobnav {
+    display: none !important;
+  }
+
+  body[data-vista="wa"].mob-en-hilo .pv,
+  body[data-vista="wa"]:has(.wa-box.con-hilo) .pv {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  .wa-hilo-hdr {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 10px 10px 6px;
+    gap: 8px;
+    background: var(--surface, #FFFFFF);
+    border-bottom: 1px solid var(--linea, rgba(20, 21, 25, 0.07));
+    flex-wrap: nowrap;
+  }
+
+  .wa-volver {
+    display: inline-flex !important;
+    width: 36px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: var(--tinta, #141519);
+    flex: none;
+  }
+
+  .wa-volver:active {
+    background: var(--hundido, #F2F3F6);
+  }
+
+  .wa-hilo-hdr .wa-av {
+    width: 34px;
+    height: 34px;
+    font-size: 12px;
+  }
+
+  .wa-hilo-hdr .wa-hilo-quien {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .wa-hilo-hdr .wa-hilo-quien b {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .wa-hilo-hdr .wa-hilo-quien span {
+    font-size: 12px;
+  }
+
+  /* En 375px evitamos saturar la cabecera: ocultamos textos largos de ventana/motivo */
+  .wa-hilo-hdr .wa-ventana,
+  .wa-hilo-hdr .wa-atiende-cab .wa-cab-motivo {
+    display: none;
+  }
+
+  .wa-ficha-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--hundido, #F2F3F6);
+    color: var(--tinta, #141519);
+    font: 600 12.5px var(--font);
+    flex: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .wa-ficha-btn:active {
+    background: var(--gray-200, #E7E8EE);
+    transform: scale(0.96);
+  }
+
+  /* Mensajes en móvil con el mismo lenguaje visual que PC */
+  .wa-msgs {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 12px;
+    gap: 8px;
+  }
+
+  .wa-msg {
+    max-width: 84%;
+    width: fit-content;
+    border-radius: 6px 16px 16px 16px;
+    padding: 9px 13px 7px;
+    font-size: 14.5px;
+    line-height: 1.42;
+    box-shadow: none;
+  }
+
+  .wa-msg.out {
+    align-self: flex-end;
+    background: #DFF5D8;
+    border-radius: 16px 6px 16px 16px;
+  }
+
+  .wa-msg-img {
+    display: block;
+    max-width: 100%;
+    border-radius: 12px;
+    margin-bottom: 6px;
+  }
+
+  /* Propuesta compacta en 375px */
+  .pr-wrap {
+    max-height: 44dvh;
+  }
+
+  .pr-card {
+    margin: 0 10px 8px;
+    padding: 12px 14px;
+    border-radius: 18px;
+  }
+
+  /* Redactor pegado abajo con safe-area */
+  .wa-hilo-pie.wa-redactor {
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface, #FFFFFF);
+    border-top: 1px solid var(--linea, rgba(20, 21, 25, 0.07));
+    gap: 8px;
+  }
+
+  .wa-rapido-ia {
+    background: var(--lavanda-g, #E4DEFC);
+    color: var(--lavanda-gt, #3F3470);
+  }
+
+  /* ── Hoja inferior de Ficha del cliente (#waCtx) ── */
+  .wa-ctx-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 950;
+    background: rgba(20, 21, 25, 0.34);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s var(--ease);
+  }
+
+  .wa-box.mob-ficha-abierta .wa-ctx-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .wa-ctx {
+    display: flex !important;
+    flex-direction: column;
+    gap: 16px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 951;
+    max-height: 84dvh;
+    overflow-y: auto;
+    padding: 16px 18px calc(22px + env(safe-area-inset-bottom, 0px));
+    background: var(--surface, #FFFFFF);
+    border-top-left-radius: 28px;
+    border-top-right-radius: 28px;
+    box-shadow: 0 -10px 36px rgba(20, 20, 40, 0.16);
+    transform: translateY(105%);
+    pointer-events: none;
+    transition: transform 0.28s var(--ease-out);
+  }
+
+  .wa-ctx::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(20, 21, 25, 0.16);
+    margin: -4px auto 4px;
+    flex: none;
+  }
+
+  .wa-box.mob-ficha-abierta .wa-ctx {
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  /* Controles de la ficha en móvil */
+  .wa-ctx-quien { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+  .wa-ctx-quien b { font-size: 16px; color: var(--tinta, #141519); margin-top: 4px; }
+  .wa-ctx-quien span { font-size: 13px; color: var(--tinta-3, #6B6E79); }
+  .wa-av.wa-av-xl { width: 56px; height: 56px; font-size: 20px; }
+  .wa-ctx-datos > div { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--linea, rgba(20, 21, 25, 0.07)); font-size: 13.5px; }
+  .wa-ctx-datos span { color: var(--tinta-3, #6B6E79); }
+  .wa-ctx-datos b { color: var(--tinta, #141519); font-weight: 600; text-align: right; }
+  .wa-ctx-acciones { display: grid; gap: 8px; }
+  .wa-ctx-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    height: 46px; border: 0; border-radius: 999px;
+    background: var(--hundido, #F2F3F6); color: var(--tinta, #141519);
+    font: 600 14px var(--font); text-decoration: none; cursor: pointer;
+  }
+  .wa-ctx-principal { background: var(--tinta, #141519); color: #fff; }
+  .wa-ctx-btn .wa-ico { stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+  /* ── Ajustes finos de tacto en móvil ── */
   .qbtn,
   .note-btn,
   .iva-btn {
-    min-height: 34px;
+    min-height: 36px;
   }
 }
 
-/* Respeto por "reducir movimiento": sin slides ni escalados */
-@media screen and (max-width: 768px) and (prefers-reduced-motion: reduce) {
-
+@media screen and (max-width: 1024px) and (prefers-reduced-motion: reduce) {
   .mobsheet,
   .mobsheet-backdrop,
   .mobnav-item,
   .mobnav-fab,
-  .mobsheet-item,
-  .mtb-btn {
+  .mtb-btn,
+  .wa-ctx,
+  .wa-ctx-backdrop {
     transition: none !important;
   }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
    DOCUMENTO DE COTIZACIÓN · fluido + líneas como tarjetas apiladas
-   ───────────────────────────────────────────────────────────────────
-   El documento es de ancho fijo (800px) pensado para escritorio/impresión.
-   En un teléfono no cabe y se recortaba por ambos lados. Aquí, SOLO en
-   pantalla, se vuelve fluido y cada producto se muestra como una tarjeta
-   (etiqueta : valor) — nativo y legible.
-
-   · Se limita a `screen`: en impresión/PDF se usa el layout normal.
-   · Durante "Copiar imagen" (ui/mobile-nav.js) se añade la clase `.qexport`
-     al #quoteDoc, que desactiva estas reglas y devuelve la tabla — así la
-     imagen que se envía al cliente queda idéntica a la de siempre.
 ═══════════════════════════════════════════════════════════════════ */
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 1024px) {
 
-  /* El documento ocupa todo el ancho; el gutter lo da la tabla */
   .qpanel { align-items: stretch; padding-left: 0; padding-right: 0; }
 
   .qpanel .qdoc:not(.qexport) {
@@ -522,22 +981,13 @@
     border-radius: 0;
   }
 
-  /* Cabecera: reflow sin recortes */
   .qdoc:not(.qexport) .qhdr { min-width: 0; flex-wrap: wrap; gap: 10px 14px; }
   .qdoc:not(.qexport) .qhdr > * { min-width: 0; }
   .qdoc:not(.qexport) .qnumbox { margin-left: auto; }
 
-  /* Condiciones + total: apilados */
   .qdoc:not(.qexport) .qbottom { flex-direction: column; gap: 14px; padding: 16px; }
   .qdoc:not(.qexport) .quote-total-card { flex: none; width: 100%; }
 
-  /* ── Tabla de líneas → tarjetas tipo factura ──
-     Cada producto es una tarjeta ordenada:
-       · Nombre (título)                                    [×]
-       · [CATEGORÍA]                              SKU CUSTOM
-       · Cant. 1  ·  Unit. $ 2.500.000
-       · ───────────────────────────────────────────────
-       · TOTAL                              $ 2.500.000     */
   .qdoc:not(.qexport) thead { display: none; }
   .qdoc:not(.qexport) table,
   .qdoc:not(.qexport) tbody { display: block; width: auto !important; }
@@ -550,10 +1000,10 @@
     align-items: baseline;
     column-gap: 6px;
     row-gap: 5px;
-    border: 1px solid var(--gray-200);
-    border-radius: 14px;
+    border: 0;
+    border-radius: 16px;
     background: #fff;
-    padding: 13px 15px;
+    padding: 14px 16px;
     margin-bottom: 10px;
     box-shadow: var(--shadow-sm);
   }
@@ -565,14 +1015,9 @@
     padding: 0 !important;
     text-align: left !important;
     white-space: normal !important;
-    font-size: 12.5px !important;
+    font-size: 13px !important;
   }
 
-  /* Colocación consistente (todo alineado a la izquierda):
-       nombre / categoría / SKU / (Cant. · Unit.) / Total
-     cat, sku y tot ocupan su propia línea (basis 100%); c y unit
-     comparten línea (c auto + unit crece), y como sku va antes en 100%
-     y tot va después en 100%, el par Cant.·Unit. queda siempre junto. */
   .qdoc:not(.qexport) tbody td.ref  { order: 1; flex: 1 1 100%; }
   .qdoc:not(.qexport) tbody td.cat  { order: 2; flex: 1 1 100%; }
   .qdoc:not(.qexport) tbody td.sku  { order: 3; flex: 1 1 100%; }
@@ -580,19 +1025,17 @@
   .qdoc:not(.qexport) tbody td.unit { order: 5; flex: 1 1 auto; }
   .qdoc:not(.qexport) tbody td.tot  { order: 6; flex: 1 1 100%; }
 
-  /* 1 · Nombre (título de la tarjeta) */
   .qdoc:not(.qexport) tbody td.ref {
     font-size: 14.5px !important;
-    font-weight: 700;
-    color: var(--gray-900);
+    font-weight: 600;
+    color: var(--tinta, #141519);
     line-height: 1.3;
-    padding-right: 70px !important;   /* sitio para los botones swap + × */
+    padding-right: 70px !important;
   }
 
-  /* 2 · Meta: categoría (izq) + SKU (der) en una línea */
   .qdoc:not(.qexport) tbody td.cat .catpill { font-size: 10px; }
   .qdoc:not(.qexport) tbody td.sku {
-    color: var(--gray-400);
+    color: var(--tinta-3, #6B6E79);
     font-size: 11px !important;
     font-family: var(--mono);
   }
@@ -602,38 +1045,36 @@
     letter-spacing: 0.3px;
   }
 
-  /* 3 · Detalle: cantidad · unitario en una línea */
   .qdoc:not(.qexport) tbody td.c,
-  .qdoc:not(.qexport) tbody td.unit { color: var(--gray-700); }
+  .qdoc:not(.qexport) tbody td.unit { color: var(--tinta-2, #50535E); }
   .qdoc:not(.qexport) tbody td.c::before   { content: 'Cant. '; }
   .qdoc:not(.qexport) tbody td.unit::before { content: '·  Unit. '; }
   .qdoc:not(.qexport) tbody td.c::before,
   .qdoc:not(.qexport) tbody td.unit::before {
     color: var(--gray-400);
-    font-weight: 600;
+    font-weight: 500;
   }
 
-  /* 4 · Total destacado (todo a la izquierda, no partido a los lados) */
   .qdoc:not(.qexport) tbody td.tot {
     display: block !important;
     margin-top: 8px;
     padding-top: 9px !important;
-    border-top: 1px solid var(--gray-100) !important;
-    font-weight: 800 !important;
+    border-top: 1px solid var(--linea, rgba(20, 21, 25, 0.07)) !important;
+    font-weight: 600 !important;
     font-size: 16px !important;
-    color: var(--blue) !important;
+    color: var(--tinta, #141519) !important;
+    font-variant-numeric: tabular-nums;
   }
   .qdoc:not(.qexport) tbody td.tot::before {
     content: 'Total ';
-    color: var(--gray-500);
-    font-weight: 600;
+    color: var(--tinta-3, #6B6E79);
+    font-weight: 500;
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.4px;
     margin-right: 6px;
   }
 
-  /* Botón eliminar: SIEMPRE visible (en móvil no hay hover) */
   .qdoc:not(.qexport) tbody tr:not(.qrow-specs) .qrow-rm {
     display: flex !important;
     align-items: center;
@@ -645,15 +1086,14 @@
     height: 30px;
     margin: 0;
     border-radius: 50%;
-    background: var(--gray-100);
-    color: var(--gray-500);
+    background: var(--hundido, #F2F3F6);
+    color: var(--tinta-2, #50535E);
     font-size: 19px;
     opacity: 1;
   }
   .qdoc:not(.qexport) .qrow-rm:active { background: var(--red-lt); color: var(--red); }
-  .qdoc:not(.qexport) .qrow-qty { font-weight: 700; color: var(--gray-900); }
+  .qdoc:not(.qexport) .qrow-qty { font-weight: 600; color: var(--tinta, #141519); }
 
-  /* Botón "reemplazar producto" (swap): junto al ×, también visible en móvil */
   .qdoc:not(.qexport) tbody tr:not(.qrow-specs) .qrow-swap {
     display: flex !important;
     align-items: center;
@@ -665,16 +1105,14 @@
     height: 30px;
     margin: 0;
     border-radius: 50%;
-    background: var(--gray-100);
-    color: var(--gray-500);
+    background: var(--hundido, #F2F3F6);
+    color: var(--tinta-2, #50535E);
     opacity: 1;
   }
   .qdoc:not(.qexport) .qrow-swap:hover { transform: none; }
-  .qdoc:not(.qexport) .qrow-swap:active { background: var(--blue-lt); color: var(--blue); }
+  .qdoc:not(.qexport) .qrow-swap:active { background: var(--gray-200); color: var(--tinta); }
   .qdoc:not(.qexport) .qrow-swap .ico { width: 16px; height: 16px; }
 
-  /* Ficha técnica: los chips se ajustan solos, solo hay que quitarles la
-     tarjeta propia y las celdas vacías que el layout de móvil apila. */
   .qdoc:not(.qexport) tbody tr.qrow-specs {
     border: 0;
     box-shadow: none;
@@ -687,14 +1125,9 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   "COPIAR IMAGEN" = documento EXACTO como en la web (escritorio)
-   ───────────────────────────────────────────────────────────────────
-   En móvil el documento se ve como tarjetas, pero al copiar/descargar la
-   imagen (ui/mobile-nav.js añade .qexport al #quoteDoc durante html2canvas)
-   reponemos el layout de escritorio: 800px, tabla y fuentes normales — así
-   la imagen que se envía al cliente sale idéntica a la de la versión web.
+   "COPIAR IMAGEN" = documento EXACTO como en escritorio
 ═══════════════════════════════════════════════════════════════════ */
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 1024px) {
   .qdoc.qexport {
     width: 800px !important;
     min-width: 800px !important;
@@ -702,8 +1135,6 @@
     font-size: 11.5px !important;
     border-radius: 14px !important;
   }
-
-  /* Cabecera como en escritorio */
   .qdoc.qexport .qhdr {
     padding: 22px 30px 18px !important;
     flex-direction: row !important;
@@ -718,8 +1149,6 @@
   .qdoc.qexport .qnum-n { font-size: 40px !important; }
   .qdoc.qexport .qmeta { padding: 12px 30px !important; flex-direction: row !important; align-items: center !important; }
   .qdoc.qexport .qmeta span { font-size: 13px !important; }
-
-  /* Tabla como en escritorio (deshace tarjetas + encogido móvil) */
   .qdoc.qexport thead { display: table-header-group !important; }
   .qdoc.qexport thead th { padding: 12px 14px !important; font-size: 10px !important; letter-spacing: 0.08em !important; }
   .qdoc.qexport thead th:first-child { padding-left: 30px !important; }
@@ -732,19 +1161,14 @@
   .qdoc.qexport td.ref { font-size: 13px !important; }
   .qdoc.qexport td.unit { font-size: 12.5px !important; }
   .qdoc.qexport td.tot { font-size: 13.5px !important; }
-
-  /* Bloque inferior en fila (condiciones + tarjeta total) */
   .qdoc.qexport .qbottom { flex-direction: row !important; }
   .qdoc.qexport .quote-total-card { flex: 0 0 290px !important; width: 290px !important; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════
-   AJUSTES DE CHROME MÓVIL (bugs menores de la auditoría)
+   OCULTAR CHROME MÓVIL CON MODALES ABIERTOS Y AVISOS SUPERIORES
 ═══════════════════════════════════════════════════════════════════ */
-@media screen and (max-width: 768px) {
-
-  /* (1) Ocultar barra inferior y cabecera cuando hay un modal a pantalla
-     completa abierto — así no se asoman tenues por debajo. */
+@media screen and (max-width: 1024px) {
   body:has(#settingsPanel.on, #billOv.on, #scanOv.on, #smartQuoteOv.on,
            #pcBuilderOv.on, #quoteTextOv.on, #clientAnswerOv.on,
            #swapPickerOv.on, .hpanel.on, #quoteImgLightbox) .mobnav,
@@ -754,8 +1178,6 @@
     display: none !important;
   }
 
-  /* (2) Banner superior ("versión/lista nueva"): mientras está visible se
-     oculta la cabecera móvil (si no, la tapaba). Además respeta el notch. */
   body.sl-topnotice .mobtopbar { display: none; }
   .top-notice { padding-top: calc(9px + env(safe-area-inset-top, 0px)); }
 }

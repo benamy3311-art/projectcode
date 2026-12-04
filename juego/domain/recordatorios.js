@@ -72,6 +72,7 @@
       if (f.ventaNumero) {
         if (!f.pagoAt && f.ventaAt && ahora - f.ventaAt >= ESPERA.pago) {
           poner('pago', 'Venta sin pago', f.ventaNumero + ' · registrada hace ' + horas(ahora - f.ventaAt) + ' y no ha mandado el comprobante.', f.ventaAt);
+          if (out.length && out[out.length - 1].id === x.id) out[out.length - 1].ventaNumero = f.ventaNumero;
         }
         return;
       }
@@ -84,5 +85,16 @@
     return out.sort(function (a, b) { return ORDEN[a.tipo] - ORDEN[b.tipo] || a.desde - b.desde; });
   }
 
-  root.Recordatorios = { de: de, ESPERA: ESPERA };
+  // Para el envío automático (api/recordatorios-cron.js): dentro de las 24 h
+  // va el texto de siempre; fuera, la plantilla aprobada en Meta. El pago
+  // rechazado no se manda solo: lo resuelve una persona.
+  var PLANTILLA = { datos: 'pedirDatos', pago: 'recordarPago', entrega: 'comoLlego' };
+  function mensajeAuto(r, ventanaAbierta) {
+    if (!r || !PLANTILLA[r.tipo]) return null;
+    if (ventanaAbierta) return { tipo: 'texto', texto: r.texto };
+    var nombre = String(r.nombre || '').charAt(0) === '+' ? 'cliente' : primerNombre(r.nombre);
+    return { tipo: 'plantilla', clave: PLANTILLA[r.tipo], params: r.tipo === 'pago' ? [nombre, r.ventaNumero || 'tu pedido'] : [nombre] };
+  }
+
+  root.Recordatorios = { de: de, ESPERA: ESPERA, mensajeAuto: mensajeAuto };
 })(typeof window !== 'undefined' ? window : globalThis);

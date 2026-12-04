@@ -1,0 +1,31 @@
+/* ═══════════════════════════════════════════════════
+   LISTA DE HOY (ui/lista-diaria.js)
+   Aviso sereno sobre el catálogo: durazno pastel (algo está vencido), texto
+   en tinta y una sola acción, el botón negro en píldora.
+═══════════════════════════════════════════════════ */
+
+.ld {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin: 0 0 12px; padding: 14px 16px 14px 20px; border-radius: 20px;
+  background: var(--durazno-g, #FCE3CC); color: var(--durazno-gt, #6E4516);
+}
+.ld[hidden] { display: none; }
+.ld-txt { font-size: 14px; line-height: 1.4; }
+.ld-txt b { font-weight: 650; color: var(--tinta, #141519); }
+.ld-btn {
+  flex: none; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px;
+  background: var(--tinta, #141519); color: #fff; font: 600 14px var(--font); cursor: pointer; white-space: nowrap;
+  transition: scale 120ms ease-out, background-color 150ms ease-out;
+}
+.ld-btn:hover { background: #2A2C33; }
+.ld-btn:active { scale: .97; }
+.ld-btn:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .ld { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px; border-radius: 18px; }
+  .ld-btn { width: 100%; min-height: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-btn { transition: none; }
+}

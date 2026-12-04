@@ -139,6 +139,9 @@ function dispatch(action) {
 
     case 'UPDATE_PRICE': {
       items[action.index].price = action.price;
+      // silent: se guarda mientras se escribe en el campo del precio; no se
+      // reconstruye la lista para no quitarle el foco a quien está escribiendo.
+      if (action.silent) _skipRender = true;
       break;
     }
 
@@ -202,9 +205,10 @@ function dispatch(action) {
         qty:    keepQty,
         _cat:   swapCat,
         note:   '',
-        iva:    (swapCat === 'PORTÁTIL' ? false : true),
+        iva:    (action.item.iva !== undefined ? !!action.item.iva : (swapCat === 'PORTÁTIL' ? false : true)),
         source: action.item.source || action.item._listSource || S.activePriceList
       };
+      if (action.item.descripcion) items[action.index].descripcion = String(action.item.descripcion).slice(0, 2000);
       break;
     }
   }
@@ -296,7 +300,8 @@ function mapHistItems(h) {
     };
     // Restaurar las ediciones manuales del desglose (ver slimHistItems)
     if (it._comboEdits) o._comboEdits = it._comboEdits;
-    if (it._showComponents) o._showComponents = true;
+    if (it._showComponents === false) o._showComponents = false;
+    if (it.descripcion) o.descripcion = String(it.descripcion).slice(0, 2000);
     return o;
   });
 }

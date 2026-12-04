@@ -56,7 +56,8 @@
     // Misma fórmula que Facturación SIIGO (domain.js calcEngine: unitSinIva/lineIva),
     // redondeada a 2 decimales en vez de al peso — para que el resultado y lo
     // que se copia coincidan exactamente con lo que SIIGO calcularía para ese total.
-    var base = round2(num / 1.19);
+    // Tarifa de "Mi empresa"; si la empresa no cobra IVA, la calculadora usa la general.
+    var base = round2(num / (cobraIva() ? ivaFactor() : 1.19));
     var iva = round2(num - base);
     _quickIvaBaseVal = base;
     _quickIvaAmountVal = iva;
@@ -123,8 +124,8 @@
     }
 
     var pct = parseFloat(pctEl.value);
-    if (isNaN(pct) || pct <= 0) {
-      if (typeof showToast === 'function') showToast('El porcentaje debe ser mayor a 0', 'warn');
+    if (isNaN(pct) || pct <= 0 || pct >= 100) {
+      if (typeof showToast === 'function') showToast('El porcentaje debe estar entre 0 y 100', 'warn');
       return;
     }
 
@@ -170,7 +171,7 @@
 
       rows += '<tr style="border-bottom:1px solid var(--gray-100)">' +
         '<td style="padding:8px 10px;font-size:10px;color:var(--gray-400)">' + (i + 1) + '</td>' +
-        '<td style="padding:8px 10px"><span class="badge-sku" onclick="extCopySku(this,\'' + esc(f.code || '') + '\')" title="Clic para copiar SKU">' + esc(f.code || '—') + '</span></td>' +
+        '<td style="padding:8px 10px"><span class="badge-sku" onclick="extCopySku(this,\'' + escJsAttr(f.code || '') + '\')" title="Clic para copiar SKU">' + esc(f.code || '—') + '</span></td>' +
         '<td style="padding:8px 10px;font-size:11.5px;font-weight:500;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(f.desc) + '">' + esc(f.desc) + '</td>' +
         '<td style="padding:8px 10px;text-align:right;font-family:var(--mono);font-size:11px;color:var(--gray-600);cursor:pointer" onclick="extBulkCopy(' + conIva + ',this)" title="Clic para copiar precio con IVA">' + conStr + '</td>' +
         '<td style="padding:8px 10px;text-align:right;font-family:var(--mono);font-size:12px;font-weight:700;color:var(--blue);cursor:pointer" onclick="extBulkCopy(' + base + ',this)" title="Clic para copiar">' + baseStr + '</td>' +

@@ -2,11 +2,11 @@
 // FIREBASE AUTH LAYER
 // ============================================================
 // Inicializa Firebase, expone helpers globales y maneja el flujo
-// de login/logout, aprobación de usuarios y modo mantenimiento.
+// de login/logout, y aprobación de usuarios.
 //
 // Globales que expone (window.*):
 //   _slAuth, _slProvider, _slDb       — handles de Firebase
-//   SUPER_ADMINS                      — lista de emails admin
+//   SUPER_ADMINS                      — lista de emails admin (de INSTANCIA)
 //   _isApproved(email)                — chequea si un email está aprobado
 //   _submitPending(user)              — registra solicitud pendiente
 //   _showLoginError(msg)              — pinta error en overlay de login
@@ -14,8 +14,8 @@
 //   _logout()                         — cierra sesión y recarga
 //   _copyEmail()                      — copia email del overlay pendiente
 //
-// Depende de: firebase-app-compat, firebase-auth-compat, firebase-firestore-compat
-// Requiere DOM: #loginOverlay, #pendingOverlay, #pausedOverlay, #authLoading
+// Depende de: instancia.js, firebase-app-compat, firebase-auth-compat, firebase-firestore-compat
+// Requiere DOM: #loginOverlay, #pendingOverlay, #authLoading
 // ============================================================
 (function(){
   // Hint preemptivo sincrónico: si fue Lite en su sesión anterior,
@@ -24,19 +24,19 @@
   // desde el primer instante.
   try { if (localStorage.getItem('sl_was_lite') === '1') window._slUserIsLite = true; } catch(e){}
 
-  var firebaseConfig = {
-    apiKey: "demo-sin-clave",
-    authDomain: "speedlogic-cotizador.firebaseapp.com",
-    projectId: "speedlogic-cotizador",
-    storageBucket: "speedlogic-cotizador.firebasestorage.app",
-    messagingSenderId: "310063020249",
-    appId: "1:310063020249:web:4149cb4a31c4333b00e6c8",
-    measurementId: "G-MYSFLDJYGG"
-  };
+  // Proyecto de Firebase y admins de ESTA empresa: infrastructure/instancia.js
+  // (se carga antes que este archivo).
+  var firebaseConfig = window.INSTANCIA.firebase;
   firebase.initializeApp(firebaseConfig);
   var auth = firebase.auth();
   var provider = new firebase.auth.GoogleAuthProvider();
   var db = firebase.firestore();
+  // Caché local de Firestore (IndexedDB): al recargar, los oyentes retoman
+  // desde lo guardado y Firestore solo cobra lo que cambió (si la última
+  // conexión fue hace menos de 30 min). Sin esto, cada recarga releía todo
+  // y el plan gratuito se agotaba en un día de uso. Varias pestañas comparten
+  // la caché. Si el navegador no puede (modo privado), sigue sin caché.
+  try { if (typeof db.enablePersistence === 'function') db.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
   window._slAuth = auth;
   window._slProvider = provider;
   window._slDb = db;
@@ -192,6 +192,7 @@
     }
 
     // Recargar catálogo para reflejar el cambio de modo (Projectcode ↔ Lite)
+    // (autoLoadCatalog solo vuelve a descargar si cambió el modo: corre varias veces al arrancar)
     if (typeof autoLoadCatalog === 'function') {
       autoLoadCatalog();
     }
@@ -240,17 +241,13 @@
   });
 
   // Admin tiene acceso garantizado aunque la BD esté vacía
-  window.SUPER_ADMINS = ['admin@ejemplo.co'];
+  window.SUPER_ADMINS = window.INSTANCIA.admins.slice();
 
   // ─── Aprobación de usuarios ──────────────────────────────────
   window._isApproved = async function(email){
     var em = (email||'').toLowerCase().trim();
     if (!em) return false;
     if (window.SUPER_ADMINS.indexOf(em) >= 0) return true;
-    try {
-      var maint = await db.collection('config').doc('maintenance').get();
-      if (maint.exists && maint.data().enabled) return false;
-    } catch(e){ /* sin reglas para config — ignorar, no bloquear */ }
     try {
       var doc = await db.collection('approved_users').doc(em).get();
       return doc.exists;
@@ -461,40 +458,6 @@
       }
       var email = (user.email||'').toLowerCase().trim();
       var isAdmin = window.SUPER_ADMINS.indexOf(email) >= 0;
-      // Chequear suspensión primero (más restrictiva: solo admins y Pro pueden entrar)
-      if (!isAdmin) {
-        try {
-          var suspSnap = await db.collection('config').doc('suspended').get();
-          if (suspSnap.exists && suspSnap.data().enabled) {
-            // Verificar si es Pro — si lo es, pasa; si no, bloquear con overlay severo
-            var allowedPro = false;
-            try {
-              var udCheck = await db.collection('approved_users').doc(email).get();
-              allowedPro = udCheck.exists && udCheck.data().premium === true;
-            } catch(e){ /* sin permiso — tratar como no-Pro */ }
-            if (!allowedPro) {
-              var suspended = document.getElementById('suspendedOverlay');
-              if (suspended) suspended.style.display = 'flex';
-              if (login) login.style.display = 'none';
-              if (pending) pending.style.display = 'none';
-              return;
-            }
-          }
-        } catch(e){ /* sin reglas — ignorar */ }
-      }
-      // Chequear mantenimiento antes de validar aprobación
-      if (!isAdmin) {
-        try {
-          var maintSnap = await db.collection('config').doc('maintenance').get();
-          if (maintSnap.exists && maintSnap.data().enabled) {
-            var paused = document.getElementById('pausedOverlay');
-            if (paused) paused.style.display = 'flex';
-            if (login) login.style.display = 'none';
-            if (pending) pending.style.display = 'none';
-            return;
-          }
-        } catch(e){ /* sin reglas — ignorar */ }
-      }
       var approved = await window._isApproved(email);
       if (approved){
         // Aprobado — leer plan: Pro (premium), Lite (lite) o Basic (default)
@@ -604,29 +567,6 @@
         // Brief diario (F6) — el delay deja llegar los primeros snapshots
         if (window._maybeShowDailyBrief) setTimeout(function(){ window._maybeShowDailyBrief(); }, 2500);
         if (window.Tour && window.Tour.autoStart) window.Tour.autoStart();
-        // Escuchar cambios en tiempo real del modo mantenimiento
-        db.collection('config').doc('maintenance').onSnapshot(function(snap){
-          var paused = document.getElementById('pausedOverlay');
-          var isAdmin = window.SUPER_ADMINS.indexOf(email) >= 0;
-          if (!isAdmin && snap.exists && snap.data().enabled) {
-            if (paused) paused.style.display = 'flex';
-          } else {
-            if (paused) paused.style.display = 'none';
-          }
-        });
-        // Escuchar cambios en tiempo real de la suspensión del proyecto
-        // (solo admins y Pro pasan — los demás ven el overlay severo)
-        db.collection('config').doc('suspended').onSnapshot(function(snap){
-          var suspended = document.getElementById('suspendedOverlay');
-          var isAdmin = window.SUPER_ADMINS.indexOf(email) >= 0;
-          var enabled = snap.exists && snap.data().enabled;
-          if (enabled && !isAdmin && !window._slUserIsPremium) {
-            if (suspended) suspended.style.display = 'flex';
-          } else {
-            if (suspended) suspended.style.display = 'none';
-          }
-        });
-
         // ─── Sesión única por cuenta ─────────────────────────────
         // Generamos un sessionId único, lo escribimos en Firestore y en
         // localStorage. Un listener en tiempo real expulsa a este

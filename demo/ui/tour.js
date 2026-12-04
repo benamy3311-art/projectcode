@@ -148,10 +148,22 @@ var Tour = (function () {
         // Run pre-step action (e.g. switch tabs)
         if (s.before) s.before();
 
+
         // Scroll into view
         target.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
         setTimeout(function () {
+            // En PC la fila de pestañas está escondida (ui/riel.js): una
+            // pestaña se señala con su botón del riel. Lo que no se ve, se
+            // salta (antes el globo quedaba pegado a la esquina de arriba).
+            // Se mira aquí, después del cambio de sección (que puede animarse).
+            target = document.querySelector(s.el) || target;
+            var pest = /^#tab-([\w-]+)$/.exec(s.el);
+            if (pest && !target.getClientRects().length) {
+                var enRiel = document.querySelector('.riel [data-vista="' + pest[1] + '"]');
+                if (enRiel && enRiel.getClientRects().length) target = enRiel;
+            }
+            if (!target.getClientRects().length) { Tour.next(); return; }
             var rect = target.getBoundingClientRect();
             _positionSpotlight(rect);
             _positionTooltip(rect, s.pos);

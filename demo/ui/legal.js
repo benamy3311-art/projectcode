@@ -47,7 +47,7 @@
     ciudad:      '[COMPLETAR: ciudad]',
     email:       '[COMPLETAR: correo de contacto]',
     telefono:    '[COMPLETAR: teléfono de contacto]',
-    producto:    'Cotizador Web'
+    producto:    'ProjectCode'
   };
 
   // Subir esta versión obliga a re-aceptar. Formato libre; se guarda tal cual.

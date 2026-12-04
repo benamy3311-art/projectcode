@@ -179,6 +179,15 @@
   display: none;
 }
 
+/* Qué falta para poder activar (ui/cifrado.js, validar) */
+.cf-falta {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--tinta-2, #50535E);
+}
+.cf-falta[hidden] { display: none; }
+
 /* ── Explicación para las empresas (CifradoUI.explicar) ──── */
 .cf-link {
   border: 0;

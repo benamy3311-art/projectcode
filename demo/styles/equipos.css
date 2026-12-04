@@ -1,0 +1,109 @@
+/* ═══════════════════════════════════════════════════
+   EQUIPOS DEL CLIENTE — línea de vida (ui/equipos-cliente.js)
+   ═══════════════════════════════════════════════════
+   Misma piel que tienda.css: tarjetas blancas sobre gris, tinta para lo que
+   manda, pasteles con significado:
+     menta    = al día · durazno = se acerca el mantenimiento
+     rosa     = vencido · cielo = una mejora de piezas · lavanda = el equipo
+   Todo bajo .eq-modal para no tocar el resto de la app.
+═══════════════════════════════════════════════════ */
+
+.eq-modal { color: #141519; }
+.eq-host, .eq-host *, .eq-host *::before, .eq-host *::after { box-sizing: border-box; }
+.eq-host { z-index: 950; font-variant-numeric: tabular-nums; }
+.eq-lista { display: grid; gap: 12px; padding: 14px 16px 6px; overflow-y: auto; align-content: start; }
+.eq-pie { display: flex; justify-content: flex-end; padding: 12px 16px 16px; border-top: 1px solid rgba(20, 21, 25, .07); }
+
+/* Tarjeta de un equipo */
+.eq-card { border-radius: 18px; background: #F6F7FA; transition: background-color .2s ease; }
+.eq-card[open] { background: #F2F3F8; }
+.eq-card > summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; cursor: pointer; list-style: none; border-radius: 18px; }
+.eq-card > summary::-webkit-details-marker { display: none; }
+.eq-card > summary:focus-visible { outline: 2px solid #141519; outline-offset: 2px; }
+.eq-ico { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: var(--lavanda-g, #E4DEFC); color: var(--lavanda-gt, #3F3470); }
+.eq-tit { display: grid; gap: 2px; min-width: 0; }
+.eq-tit b { font-size: 14.5px; font-weight: 600; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-tit small { font-size: 12px; color: #6B6E79; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eq-cuerpo { padding: 2px 16px 16px 66px; }
+
+/* Píldoras de estado */
+.eq-pil { display: inline-flex; align-items: center; min-height: 26px; padding: 0 11px; border-radius: 999px; background: #E7E8EE; color: #50535E; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.eq-pil-ok { background: var(--menta-g, #CFEEDD); color: var(--menta-gt, #1F5A3C); }
+.eq-pil-pronto { background: var(--durazno-g, #FCE3CC); color: var(--durazno-gt, #6E4516); }
+.eq-pil-vencido { background: var(--rosa-g, #F9D7E4); color: var(--rosa-gt, #6F2A47); }
+
+/* La línea de vida */
+.eq-linea { position: relative; margin: 0; padding: 0 0 0 24px; list-style: none; display: grid; gap: 16px; }
+.eq-linea::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: #D9DBE3; }
+.eq-hito { position: relative; display: grid; gap: 3px; }
+.eq-hito b { font-size: 13.5px; font-weight: 600; }
+.eq-hito small { font-size: 12px; color: #6B6E79; }
+.eq-punto { position: absolute; left: -24px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2px solid #9A9DA8; box-sizing: border-box; }
+.eq-hito-ini .eq-punto { background: var(--menta-g, #CFEEDD); border-color: var(--menta-gt, #1F5A3C); }
+.eq-hito-cambio .eq-punto { background: var(--cielo-g, #DCE5FF); border-color: var(--cielo-gt, #1B3A86); }
+.eq-hito-mant .eq-punto { background: var(--menta-g, #CFEEDD); border-color: var(--menta-gt, #1F5A3C); }
+.eq-hito-sig .eq-punto { background: #fff; border: 2px dashed var(--durazno-gt, #6E4516); }
+
+/* Una mejora: lo que había y lo que quedó */
+.eq-cambios { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.eq-cambio { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 10px; border-radius: 999px; background: var(--cielo-g, #DCE5FF); color: var(--cielo-gt, #1B3A86); font-size: 12px; }
+.eq-cambio em { font-style: normal; opacity: .75; }
+.eq-cambio s { opacity: .65; }
+.eq-cambio b { font-size: 12px; font-weight: 600; }
+.eq-nota, .eq-meta { margin: 4px 0 0; font-size: 12.5px; line-height: 18px; color: #50535E; }
+.eq-meta { margin-top: 12px; font-size: 12px; color: #6B6E79; }
+
+.eq-acc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.eq-acc-pie { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(20, 21, 25, .07); }
+
+/* Sin equipos */
+.eq-vacio { display: grid; gap: 6px; padding: 28px 18px; border-radius: 18px; background: #F6F7FA; text-align: center; }
+.eq-vacio b { font-size: 15px; font-weight: 600; }
+.eq-vacio p { margin: 0; font-size: 13px; line-height: 19px; color: #6B6E79; }
+
+/* Formulario */
+.eq-form { display: grid; gap: 12px; padding: 14px 16px 16px; overflow-y: auto; align-content: start; }
+.eq-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.eq-cambio-box { display: grid; gap: 10px; padding: 12px; border-radius: 16px; background: var(--cielo-g, #DCE5FF); }
+.eq-cambio-box .tv-mini { color: var(--cielo-gt, #1B3A86); }
+
+/* Botón Equipos de la tarjeta del cliente */
+.tv-btn .eq-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--lavanda-g, #E4DEFC); color: var(--lavanda-gt, #3F3470); font-size: 11px; font-weight: 650; font-style: normal; }
+
+@media (max-width: 560px) {
+  .eq-card > summary { grid-template-columns: auto minmax(0, 1fr); }
+  .eq-card > summary .eq-pil { grid-column: 2; justify-self: start; }
+  .eq-cuerpo { padding: 2px 14px 14px 14px; }
+  .eq-dos { grid-template-columns: minmax(0, 1fr); }
+  .eq-pie .tv-btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .eq-card { transition: none; } }
+
+/* Propuesta al cerrar la venta: franja al inicio del pie del recibo */
+.eq-prop { flex: 1 0 100%; display: grid; gap: 8px; padding: 12px; border-radius: 18px; background: var(--lavanda-g, #E4DEFC); color: var(--lavanda-gt, #3F3470); text-align: left; }
+.eq-prop-tit { margin: 0; font-size: 12.5px; font-weight: 600; }
+.eq-prop-fila { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: rgba(255, 255, 255, .72); color: #141519; }
+.eq-prop-fila .eq-ico { background: var(--lavanda-g, #E4DEFC); }
+.eq-prop-pie { margin: 0; font-size: 12px; line-height: 17px; opacity: .85; }
+.eq-ico-ok { background: var(--menta-g, #CFEEDD) !important; color: var(--menta-gt, #1F5A3C) !important; }
+.eq-prop-hecho { background: rgba(255, 255, 255, .9); }
+@media (max-width: 560px) { .eq-prop-fila { grid-template-columns: auto minmax(0, 1fr); } .eq-prop-fila .tv-btn { grid-column: 1 / -1; width: 100%; } }
+
+/* Servicio técnico: elegir el equipo atendido */
+.eq-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.eq-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .72); color: #141519; font: 500 13px var(--font); cursor: pointer; transition: background-color .18s ease, color .18s ease, transform .12s ease; }
+.eq-chip:hover { background: #fff; }
+.eq-chip:active { transform: scale(.97); }
+.eq-chip[aria-pressed="true"] { background: #141519; color: #fff; }
+.eq-chip-mas { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.eq-piezas { border-radius: 14px; background: rgba(255, 255, 255, .72); color: #141519; }
+.eq-piezas summary { padding: 10px 14px; font-size: 13px; font-weight: 500; cursor: pointer; }
+.eq-piezas-campos { padding: 0 14px 6px; }
+.eq-piezas .eq-prop-pie { padding: 0 14px 12px; color: #6B6E79; }
+.eq-serv-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+/* Compras anteriores con computadores, ofrecidas en la ficha */
+.eq-ant { display: grid; gap: 8px; padding: 12px; border-radius: 18px; background: var(--lavanda-g, #E4DEFC); color: var(--lavanda-gt, #3F3470); }
+.eq-ant-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.eq-ant-cab b { font-size: 12.5px; font-weight: 600; }
+.eq-ant .eq-prop-fila { background: rgba(255, 255, 255, .72); }

@@ -3,7 +3,7 @@
 function switchTab(t) {
   // Panel del jefe (ui/panel-jefe.js): solo jefe o admin. Las reglas de
   // Firestore cierran los datos igual; esto evita pintar un panel vacío.
-  if ((t === 'empresa' || t === 'supervision') && ['jefe', 'admin'].indexOf(window._slUserRol) < 0) return;
+  if ((t === 'supervision' || t === 'registro' || t === 'errores') && ['jefe', 'admin'].indexOf(window._slUserRol) < 0) return;
   if (t === 'jefe' && !window._slUserRol) return; // "Mi panel" del asesor o panel del dueño (ui/panel-jefe.js)
   if (t === 'bodega' && ['jefe', 'admin', 'bodega'].indexOf(window._slUserRol) < 0) return;
   var _protectedTabs = ['pdf', 'admin', 'metrics', 'cuadre', 'adminhub'];
@@ -17,7 +17,7 @@ function switchTab(t) {
     // 'adminhub' (Parser PDF + Usuarios + Métricas), 'admin' y 'metrics' son exclusivos de admin
     if (!isAdmin && !isAllowedLite && !isAllowedPremium) return;
   }
-  ['jefe', 'seg', 'empresa', 'pagos', 'supervision', 'bodega', 'q', 'c', 'ven', 'inv', 'i', 'cmp', 'rem', 'wa', 'pdf', 'admin', 'metrics', 'cuadre', 'cambios'].forEach(function (id) {
+  ['jefe', 'seg', 'empresa', 'pagos', 'supervision', 'bodega', 'registro', 'errores', 'pasos', 'cierre', 'q', 'c', 'ven', 'inv', 'i', 'cmp', 'rem', 'wa', 'pdf', 'admin', 'metrics', 'cuadre', 'cambios'].forEach(function (id) {
     let tab = document.getElementById('tab-' + id);
     let panel = document.getElementById('panel-' + id);
     if (tab) tab.classList.toggle('active', id === t);
@@ -28,6 +28,8 @@ function switchTab(t) {
       panel.style.display = 'flex';
     }
   });
+  // El catálogo se dibuja al mostrarse (application/services.js, renderCat)
+  if (t === 'c' && typeof window.renderCatSiHaceFalta === 'function') window.renderCatSiHaceFalta();
   // Vender e Inventario se arman la primera vez que se abren (abren la base local).
   if (t === 'ven' && window.TiendaVender) TiendaVender.montar();
   if (t === 'inv' && window.TiendaInventario) TiendaInventario.montar();
@@ -137,7 +139,9 @@ function renderUI() {
 function renderItems() {
   let el = document.getElementById('itemsList');
   document.getElementById('itemCount').textContent = items.length ? '(' + items.length + ')' : '';
-  if (!items.length) { el.innerHTML = '<div class="items-empty empty-state">Añade del catálogo o pega tu lista arriba</div>'; return }
+  if (!items.length) { el.innerHTML = '<div class="items-empty empty-state">Añade del catálogo o pega tu lista arriba' +
+    // Con la cotización vacía el selector (catálogo + servicios y productos propios de Inventario) tiene que estar a un clic.
+    '<div><button type="button" class="btn-vendido btn-add-prod" id="emptyAddBtn" onclick="openQuickAddModal({ pintarCotizacion: true })">Agregar producto o servicio</button></div></div>'; return }
   let html = '';
   for (let i = 0; i < items.length; i++) {
     let item = items[i], cat = item._cat || getCat(item.name), cs = CAT_STYLE[cat] || 'cb-add';
@@ -147,7 +151,7 @@ function renderItems() {
     if (isEnsamblado(item)) {
       let comps = parseComboComponents(item.name, item._cat);
       if (comps && comps.length) {
-        let wasOpen = !!item._showComponents;
+        let wasOpen = item._showComponents !== false;
         comboBtn = T.comboToggleBtn(i, wasOpen);
         let liItems = comps.map(function (c, ci) {
           let savedVal = (item._comboEdits && item._comboEdits[ci] !== undefined) ? item._comboEdits[ci] : c.value;

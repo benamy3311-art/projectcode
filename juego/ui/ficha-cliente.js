@@ -12,13 +12,14 @@
 //   3. Cuando responde, la app LEE sus mensajes (domain/extraer-datos.js) y
 //      llena nombre, cédula, dirección y correo sola. Si respondió por otro
 //      lado, "Pegar su respuesta" hace lo mismo con el texto pegado.
-//   4. "Crear la venta": Vender se abre con el cliente y los productos de su
-//      cotización (TiendaVender.prellenar). Se revisa y se registra.
+//   4. "Crear la venta": un clic. Vender se abre con el cliente, los
+//      productos (de la cotización o, sin ella, los que pidió) y el pago; la
+//      IA lee el chat por dentro para completar lo que falte
+//      (domain/preparar-venta.js). Se revisa y se registra.
 //   5. "Adjuntar comprobante" cuando mande el pantallazo (ui/pagos.js).
 //
-// Todo lo detectado se puede corregir en la misma ficha. La ficha se guarda
-// en este navegador (pc_ficha:<número>) y se borra al cerrar sesión
-// (firebase-auth.js), como el resto de datos de clientes.
+// Todo lo detectado se puede corregir en la ficha. Los datos del cliente
+// se sincronizan con Firestore y se guardan en una copia local.
 //
 // Globales que expone (window.*):
 //   FichaCliente.pintar(contenedor, conversacion, mensajes)
@@ -47,7 +48,9 @@
     pago: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M8.5 15l2 2 4-4"/>',
     leer: '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>',
     abrir: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/>',
-    copiar: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1"/>'
+    copiar: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1"/>',
+    armar: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+    buscar: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'
   };
   function svg(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICO[n] + '</svg>'; }
   function esc(s) { return window.esc ? window.esc(s) : String(s == null ? '' : s); }
@@ -56,6 +59,10 @@
   function ms(v) { return v && typeof v.toMillis === 'function' ? v.toMillis() : (typeof v === 'number' ? v : 0); }
   function digitos(s) { return String(s || '').replace(/\D/g, ''); }
   function diez(s) { var d = digitos(s); return d.length > 10 ? d.slice(-10) : d; }
+  // El id del chat es el número… salvo que el cliente use nombre de usuario
+  // de WhatsApp (BSUID "CO.1349…"): ahí no hay teléfono.
+  function telChat(id) { return /^\d+$/.test(String(id || '')) ? diez(id) : ''; }
+  function numChat(id) { return /^\d+$/.test(String(id || '')) ? '+' + id : 'usuario sin número'; }
   function normal(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim(); }
   function primerNombre(s) { var p = String(s || '').trim().split(/\s+/)[0] || ''; return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : ''; }
   function hace(t) {
@@ -102,11 +109,12 @@
   function cambiar(fn) { if (!_conv) return; var f = ficha(); fn(f); guardar(_conv.id, f); avisarCambio(); }
 
   // ── Datos del cliente: lo guardado, o lo que se lee de sus mensajes ──
+  function esSaliente(m) { return !!(m && (m.dir === 'out' || m.saliente)); }
   function datosDeMensajes() {
     if (!window.ExtraerDatos) return null;
     for (var i = _mensajes.length - 1; i >= 0; i--) {
       var m = _mensajes[i];
-      if (m && m.texto && ExtraerDatos.pareceDatos(m.texto)) {
+      if (m && !esSaliente(m) && m.texto && ExtraerDatos.pareceDatos(m.texto)) {
         var r = ExtraerDatos.cliente(m.texto);
         return { id: m.id, at: ms(m.at), datos: r };
       }
@@ -117,7 +125,7 @@
   function datos() {
     var f = ficha();
     var d = f.datos || {};
-    var tel = _conv ? diez(_conv.id) : '';
+    var tel = _conv ? telChat(_conv.id) : '';
     return {
       nombre: d.nombre || '', tipoDoc: d.tipoDoc || 'CC', documento: d.documento || '',
       direccion: d.direccion || '', correo: d.correo || '', telefono: d.telefono || tel
@@ -130,7 +138,13 @@
     if (!det) return null;
     var f = ficha();
     if (f.datosMsgId === det.id) return det;
-    if (f.editado) return det; // la pantalla ofrece "usar estos" sin pisar lo escrito
+    if (f.editado) {
+      // Lo escrito a mano no se pisa, pero lo que falta se llena solo. "Usar
+      // estos" queda solo si el mensaje trae algo distinto de lo escrito.
+      var conflicto = false;
+      cambiar(function (x) { conflicto = completar(x, det.datos); if (!conflicto) x.datosMsgId = det.id; });
+      return det;
+    }
     cambiar(function (x) { aplicar(x, det.datos, det.id, det.at); });
     avisarCambio();
     return det;
@@ -146,6 +160,35 @@
     f.datosMsgId = msgId || '';
     f.datosAt = at || Date.now();
     f.editado = false;
+  }
+
+  // Llena solo los campos vacíos (o un nombre que el mensaje completa: "Samuel"
+  // -> "Samuel Ben Amy"). Devuelve true si queda algo distinto sin aplicar.
+  function completar(f, r) {
+    f.datos = f.datos || {};
+    f.origen = f.origen || {};
+    var conflicto = false;
+    ['nombre', 'documento', 'direccion', 'correo', 'telefono'].forEach(function (k) {
+      var nuevo = r[k], viejo = f.datos[k];
+      if (!nuevo) return;
+      var completa = k === 'nombre' && viejo && normal(nuevo).indexOf(normal(viejo)) === 0 && normal(nuevo) !== normal(viejo);
+      if (!viejo || completa) {
+        f.datos[k] = nuevo;
+        f.origen[k] = (r.origen && r.origen[k]) || 'patron';
+        if (k === 'documento' && r.tipoDoc) f.datos.tipoDoc = r.tipoDoc;
+      } else if (k === 'documento' || k === 'telefono' ? digitos(viejo) !== digitos(nuevo) : normal(viejo) !== normal(nuevo)) conflicto = true;
+    });
+    if (!f.datosAt) f.datosAt = Date.now();
+    return conflicto;
+  }
+
+  // ¿Alguien (asesor o Asesor IA) ya le pidió los datos en el chat?
+  function pedidoEnChat() {
+    var t = 0;
+    var revisar = function (texto, at) { if (/c[eé]dula|nit\b/i.test(texto) && /correo|direcci[oó]n/i.test(texto)) t = Math.max(t, at || 0); };
+    _mensajes.forEach(function (m) { if (esSaliente(m) && m.texto) revisar(m.texto, ms(m.at)); });
+    if (_conv) (leer(_conv.id).enviados || []).forEach(function (e) { revisar(e.texto, e.at); });
+    return t;
   }
 
   function datosOk(d) {
@@ -166,14 +209,22 @@
     if (!_ix || _ixClave !== clave) { _ix = window.DetectarProductos.indice(cat); _ixClave = clave; }
     return _ix;
   }
+  // El precio que se muestra, se cotiza y se le dice al modelo es SIEMPRE el de la oferta
+  // (domain/oferta.js): si difiere del de la lista (p. ej. sube el costo confirmado hoy), manda la oferta.
+  function conPrecioOferta(r) {
+    if (!r || r.vecino || !window.OfertaUI || !window.OfertaUI.disponible()) return r;
+    var of = window.OfertaUI.de(r, 1);
+    return of && of.puedeDarPrecio && of.precio && of.precio !== r.precio ? Object.assign({}, r, { precio: of.precio }) : r;
+  }
   // Productos que el cliente nombró en sus últimos mensajes (los más nuevos primero).
-  function pedidos() {
+  function pedidos() { return pedidosCrudos().map(conPrecioOferta); }
+  function pedidosCrudos() {
     var ix = indiceCatalogo();
     if (!ix || !ix.prods.length) return [];
     var vistos = {}, out = [], revisados = 0;
     for (var i = _mensajes.length - 1; i >= 0 && revisados < 6; i--) {
       var m = _mensajes[i];
-      if (!m || !m.texto || m.saliente) continue;
+      if (!m || !m.texto || esSaliente(m)) continue;
       revisados++;
       if (window.ExtraerDatos && window.ExtraerDatos.pareceDatos(m.texto)) continue; // sus datos no son un pedido
       window.DetectarProductos.en(m.texto, ix, 3).forEach(function (r) {
@@ -190,10 +241,285 @@
     return null;
   }
 
+  // ── Cotizar sin salir del chat ───────────────────────────
+  // Menú de referencias (buscar en el catálogo, agregar y enviar) y las 3
+  // opciones que arma la IA cuando pide un equipo con presupuesto. El estado
+  // es de un chat: al cambiar de conversación se empieza limpio.
+  var _menu = { conv: '', abierto: false, consulta: '', sel: {} };
+  var _armado = { conv: '', cargando: false, opciones: null, error: '', pedido: null };
+  function menu() { if (!_conv || _menu.conv !== _conv.id) _menu = { conv: _conv ? _conv.id : '', abierto: false, consulta: '', sel: {} }; return _menu; }
+  function armado() { if (!_conv || _armado.conv !== _conv.id) _armado = { conv: _conv ? _conv.id : '', cargando: false, opciones: null, error: '', pedido: null, abierto: false }; return _armado; }
+  function pedidoArmado() { return window.ArmarCotizacion ? window.ArmarCotizacion.pedido(_mensajes) : null; }
+  function categoria(nombre) { return typeof getCat === 'function' ? getCat(nombre) : ''; }
+
+  function normalTxt(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  // Referencias para lo que se escribe; sin texto, lo que pidió en el chat
+  // Lo propio y, con texto escrito, lo que solo tiene un vecino (ui/vecinos-ui.js)
+  function referencias(q) {
+    var propias = referenciasPropias(q).map(conPrecioOferta);
+    var vec = window.VecinosUI && String(q || '').trim() ? window.VecinosUI.resultadosVecinos(q) : [];
+    return propias.concat(vec);
+  }
+  function referenciasPropias(q) {
+    var ix = indiceCatalogo(), cat = catalogoActivo();
+    if (!cat.length) return [];
+    q = String(q || '').trim();
+    if (!q) return pedidos();
+    var r = ix && window.DetectarProductos ? window.DetectarProductos.en(q, ix, 8) : [];
+    if (r.length) return r;
+    // Sin palabra distintiva ("ssd", "mouse"): todas las palabras en el nombre
+    var ws = normalTxt(q).split(/\s+/).filter(Boolean);
+    return cat.filter(function (p) { var n = normalTxt(p.name); return ws.every(function (w) { return n.indexOf(w) >= 0; }); })
+      .slice(0, 8).map(function (p) { return { sku: String(p.sku), nombre: p.name, precio: Math.round(Number(p.price) * 1000) }; });
+  }
+  function filaRef(r) {
+    var m = menu(), sel = !!m.sel[r.sku];
+    var ex = window.Existencias ? window.Existencias.etiqueta(r.sku, 1) : '';
+    // Vecino: etiqueta y costo (solo vendedor); en lo propio, la línea del vecino si lo tiene; y preguntar/confirmar
+    var VU = window.VecinosUI, vec = '';
+    if (VU) {
+      var ofr = r.vecino ? r.oferta : (window.OfertaUI && window.OfertaUI.disponible() ? window.OfertaUI.de(r, 1) : null);
+      vec = (r.vecino ? VU.marcaVecino(r) : VU.lineaVecino(r.sku)) + (ofr ? '<span class="vc-acc">' + VU.accionesLinea(r.sku, r.nombre, ofr, 1) + '</span>' : '');
+    }
+    return '<li class="' + (sel ? 'fc-ref-sel' : '') + '"><span class="fc-ref-nom">' + esc(r.nombre) + (ex ? '<i>' + ex + '</i>' : '') + vec + '</span><b>' + esc(pesos(r.precio)) + '</b>'
+      + '<button type="button" class="fc-ref-btn" data-fc="sel" data-sku="' + esc(r.sku) + '" aria-pressed="' + sel + '">' + (sel ? 'Quitar' : 'Agregar') + '</button></li>';
+  }
+  function listaRefs() {
+    var m = menu(), cat = catalogoActivo();
+    if (!cat.length) return '<p class="fc-nota">Tu catálogo está vacío. Cárgalo en Catálogo y aquí aparecen las referencias con precio y existencias.</p>';
+    var l = referencias(m.consulta);
+    if (!l.length) return '<p class="fc-nota">' + (m.consulta ? 'No encontré «' + esc(m.consulta) + '» en el catálogo.' : 'Escribe una referencia: 4060, ryzen 5, ssd 1tb…') + '</p>';
+    return '<ul class="fc-refs">' + l.map(filaRef).join('') + '</ul>';
+  }
+  function elegidos() {
+    var m = menu();
+    return Object.keys(m.sel).map(function (sku) { return m.sel[sku]; });
+  }
+  function pieMenu() {
+    var e = elegidos();
+    if (!e.length) return '<p class="fc-nota">Agrega una o más referencias para mandarle la cotización.</p>';
+    var total = e.reduce(function (s, x) { return s + x.precio; }, 0);
+    return '<div class="fc-menu-total"><span>' + e.length + (e.length === 1 ? ' referencia' : ' referencias') + '</span><b>' + esc(pesos(total)) + '</b></div>'
+      + '<div class="fc-fila-btn"><button type="button" class="fc-alt" data-fc="menu-abrir">Abrir en Cotizar</button><button type="button" class="fc-btn-tinta" data-fc="menu-enviar">Enviar cotización</button></div>';
+  }
+  function menuHtml() {
+    var m = menu();
+    if (!m.abierto) return '';
+    return '<section class="fc-sec fc-menu" aria-label="Referencias del catálogo"><header><h3>Referencias del catálogo</h3><button type="button" class="fc-link fc-link-plano" data-fc="menu-cerrar">Cerrar</button></header>'
+      + '<label class="fc-buscar">' + svg('buscar') + '<input data-fc-buscar value="' + esc(m.consulta) + '" placeholder="Buscar: 4060, ryzen 5, ssd 1tb…" aria-label="Buscar en el catálogo" autocomplete="off"></label>'
+      + '<div id="fcRefs">' + listaRefs() + '</div><div id="fcMenuPie">' + pieMenu() + '</div></section>';
+  }
+  function pintarMenuParcial() {
+    var r = document.getElementById('fcRefs'); if (r) r.innerHTML = listaRefs();
+    var p = document.getElementById('fcMenuPie'); if (p) p.innerHTML = pieMenu();
+  }
+
+  function difTxt(d) {
+    if (Math.abs(d) < 20000) return 'justo en el presupuesto';
+    return pesos(Math.abs(d)) + (d < 0 ? ' por debajo' : ' por encima');
+  }
+  function armadoTarjetasHtml(a) {
+    var marca = (document.getElementById('brandTitle') && document.getElementById('brandTitle').textContent.trim()) || 'ProjectCode';
+    return a.opciones.map(function (op, i) {
+      var conNivel = op.piezas.length && op.piezas.every(function (x) { return x.nivel; });
+      var ped = op.piezas.filter(function (x) { return x.hay === 0; }).length;
+      var stock = conNivel
+        ? '<span class="fc-hoja-chip' + (op.piezas.every(function (x) { return x.puedeAfirmarDisponible; }) ? ' ok' : ' warn') + '">' + esc(window.OfertaUI.resumen(op.piezas)) + '</span>'
+        : window.Existencias && window.Existencias.activo()
+          ? '<span class="fc-hoja-chip' + (ped ? ' warn' : ' ok') + '">' + (ped ? ped + ' bajo pedido' : 'En bodega') + '</span>'
+          : '';
+      var compat = op.verificacion && !op.verificacion.ok
+        ? '<div class="fc-op-mal" role="alert"><b>No es compatible</b>' + op.verificacion.problemas.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div>'
+        : '<span class="fc-hoja-chip ok">Compatible</span>';
+      return '<article class="fc-carta fc-hoja' + (i === 1 ? ' fc-carta-centro' : '') + '">'
+        + '<div class="fc-hoja-top"><b class="fc-hoja-marca">' + esc(marca) + '</b><span class="fc-op-nom">' + esc(op.nombre) + '</span></div>'
+        + '<div class="fc-hoja-sub">' + compat + stock + '<small>' + esc(difTxt(op.diferencia)) + '</small></div>'
+        + '<div class="fc-hoja-th"><span>DESCRIPCIÓN</span><span>TOTAL</span></div>'
+        + '<ul class="fc-carta-lista">' + op.piezas.map(function (x) { return '<li><span>' + esc(x.nombre) + (x.nivel ? ' ' + window.OfertaUI.etiqueta(x) : '') + (x.nivel && !x.puedeAfirmarDisponible ? ' <button type="button" class="of-lotengo" data-fc="lo-tengo" data-sku="' + esc(x.sku) + '" data-n="1">Lo tengo (1)</button>' : '') + (window.VecinosUI && x.nivel ? window.VecinosUI.lineaVecino(x.sku) + '<span class="vc-acc">' + window.VecinosUI.accionesLinea(x.sku, x.nombre, x, 1) + '</span>' : '') + '</span><b>' + esc(pesos(x.precio)) + '</b></li>'; }).join('') + '</ul>'
+        + '<div class="fc-hoja-total"><span>TOTAL</span><b>' + esc(pesos(op.total)) + '</b></div>'
+        + (op.texto ? '<p class="fc-op-txt fc-hoja-txt">' + esc(op.texto) + '</p>' : '')
+        + '<div class="fc-carta-pie"><button type="button" class="fc-alt" data-fc="op-usar" data-op="' + i + '">Solo cotizar</button>'
+        + (op.verificacion && !op.verificacion.ok ? '' : '<button type="button" class="fc-btn-tinta" data-fc="op-enviar" data-op="' + i + '">Enviar imagen</button>') + '</div></article>';
+    }).join('');
+  }
+
+  // "Lo tengo (n)": registra un conteo y vuelve a calcular el nivel de las
+  // piezas de las opciones abiertas.
+  function loTengo(sku, n) {
+    window.OfertaUI.loTengo(sku, n).then(function () {
+      (armado().opciones || []).forEach(function (op) {
+        op.piezas.forEach(function (x) {
+          if (x.sku !== sku) return;
+          var of = window.OfertaUI.de(x, 1);
+          x.nivel = of.nivel; x.frase = of.frase; x.puedeAfirmarDisponible = of.puedeAfirmarDisponible;
+        });
+      });
+      toast('Anotado: lo tienes en bodega', 'ok');
+      pintarModalArmado();
+      repintar(true);
+    }).catch(function (e) { toast((e && e.message) || 'No se pudo registrar', 'warn'); });
+  }
+
+  function cerrarModalArmado() {
+    var m = document.getElementById('fcArmadoModal');
+    if (m) m.remove();
+  }
+
+  // Llegó una confirmación, una lista o un margen: las piezas de las opciones abiertas se recalculan
+  document.addEventListener('sl:vecinos', function () {
+    if (!_ctx || !_conv || !window.OfertaUI || !window.OfertaUI.disponible()) return;
+    (armado().opciones || []).forEach(function (op) {
+      op.piezas.forEach(function (x) {
+        var of = window.OfertaUI.de(x, 1);
+        x.nivel = of.nivel; x.frase = of.frase; x.puedeAfirmarDisponible = of.puedeAfirmarDisponible;
+      });
+    });
+    if (armado().abierto && document.getElementById('fcArmadoModal')) pintarModalArmado();
+    pintarMenuParcial();
+    repintar(true);
+  });
+
+  function pintarModalArmado() {
+    var a = armado();
+    var hilo = document.getElementById('waHilo');
+    if (!hilo || !a.abierto || (!a.cargando && !a.opciones && !a.error)) { cerrarModalArmado(); return; }
+    var m = document.getElementById('fcArmadoModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'fcArmadoModal';
+      m.className = 'fc-cartas-fondo';
+      m.setAttribute('role', 'dialog');
+      m.setAttribute('aria-modal', 'true');
+      m.addEventListener('click', function (ev) {
+        if (ev.target === m) { armado().abierto = false; cerrarModalArmado(); repintar(false); return; }
+        var b = ev.target.closest('[data-fc]');
+        if (!b) return;
+        var acc = b.getAttribute('data-fc');
+        if (acc === 'armado-cerrar') { armado().abierto = false; cerrarModalArmado(); repintar(false); }
+        else if (acc === 'armar') { armar(); }
+        else if (acc === 'lo-tengo') { loTengo(b.getAttribute('data-sku'), b.getAttribute('data-n')); }
+        else if (acc === 'op-usar' || acc === 'op-enviar') {
+          var op = (armado().opciones || [])[Number(b.getAttribute('data-op'))];
+          if (!op) return;
+          armado().abierto = false;
+          cerrarModalArmado();
+          cotizarCon(op.piezas.map(function (x) { return comoProducto(x.sku, x.nombre, x.precio, x); }), acc === 'op-enviar', op.texto);
+        } else if (acc === 'op-enviar-todas') {
+          var ops = (armado().opciones || []).filter(function (o) { return !o.verificacion || o.verificacion.ok; });
+          if (!ops.length) return;
+          armado().abierto = false;
+          cerrarModalArmado();
+          var cadena = Promise.resolve();
+          ops.forEach(function (op, idx) {
+            cadena = cadena.then(function () {
+              var pref = (op.nombre ? op.nombre + ': ' : '') + (op.texto || '');
+              return cotizarCon(op.piezas.map(function (x) { return comoProducto(x.sku, x.nombre, x.precio, x); }), true, pref);
+            }).then(function () {
+              if (idx < ops.length - 1) return new Promise(function (r) { setTimeout(r, 700); });
+            });
+          });
+          cadena.then(function () { toast('Se enviaron las ' + ops.length + ' cotizaciones al chat', 'success'); });
+        }
+      });
+      hilo.appendChild(m);
+    }
+    var titulo = a.pedido ? 'Elige una opción para ' + esc(pesos(a.pedido.monto)) : 'Elige una opción';
+    var buddy = window.WaInbox && window.WaInbox.mascotaIa ? window.WaInbox.mascotaIa(true) : '';
+    var cuerpo = a.cargando
+      ? '<div class="fc-cartas-carg">' + buddy + '<p class="fc-cartas-sub">Armando 3 opciones compatibles con tu catálogo…</p></div><div class="fc-cartas-rej"><div class="fc-carta fc-op-cargando"></div><div class="fc-carta fc-carta-centro fc-op-cargando"></div><div class="fc-carta fc-op-cargando"></div></div>'
+      : a.error
+        ? '<div class="fc-cartas-err"><p class="fc-nota fc-error" role="alert">' + esc(a.error) + '</p><button type="button" class="fc-btn-tinta" data-fc="armar">Intentar de nuevo</button></div>'
+        : '<div class="fc-cartas-rej">' + armadoTarjetasHtml(a) + '</div>';
+    var validas = (a.opciones || []).filter(function (o) { return !o.verificacion || o.verificacion.ok; });
+    m.innerHTML = '<div class="fc-cartas-caja">'
+      + '<header class="fc-cartas-cab"><div><h3>' + titulo + '</h3>' + (a.pedido && a.pedido.uso ? '<small>Uso: ' + esc(a.pedido.uso) + '</small>' : '') + '</div>'
+      + '<div class="fc-cartas-acc">'
+      + (validas.length > 1 ? '<button type="button" class="fc-btn-tinta" data-fc="op-enviar-todas">Enviar las ' + validas.length + ' imágenes</button>' : '')
+      + (a.opciones ? '<button type="button" class="fc-alt" data-fc="armar">Proponer otras</button>' : '')
+      + '<button type="button" class="fc-alt" data-fc="armado-cerrar">Cerrar</button></div></header>'
+      + cuerpo + '</div>';
+  }
+
+  // Lista sin catalog_diff.json: no se sabe de cuándo son los precios. La app usa el
+  // camino sin niveles y el vendedor lo ve aquí (el modo automático no cambia).
+  var _pidioLista = false;
+  function avisoListaHtml() {
+    var O = window.OfertaUI;
+    if (!O) return '';
+    if (!O.cargado()) {
+      if (!_pidioLista) { _pidioLista = true; O.cargar().then(function () { _pidioLista = false; repintar(false); }); }
+      return '';
+    }
+    return O.sinFecha() ? '<p class="fc-nota of-sinfecha" role="status">Lista sin fecha: confirma precios</p>' : '';
+  }
+
+  function armadoHtml() {
+    var a = armado();
+    if (!a.cargando && !a.opciones && !a.error) return '';
+    if (a.cargando) return '<section class="fc-sec fc-armado"><p class="fc-nota">Armando 3 opciones…</p></section>';
+    if (a.error) return '<section class="fc-sec fc-armado"><p class="fc-nota fc-error" role="alert">' + esc(a.error) + '</p><div class="fc-fila-btn"><button type="button" class="fc-alt" data-fc="armar">Intentar de nuevo</button></div></section>';
+    return '<section class="fc-sec fc-armado"><div class="fc-fila-btn"><button type="button" class="fc-btn-tinta" data-fc="armado-abrir">Ver las ' + a.opciones.length + ' opciones</button><button type="button" class="fc-alt" data-fc="armar">Proponer otras</button></div></section>';
+  }
+
+  function armar(yaCargo) {
+    var a = armado();
+    if (a.cargando) return;
+    // Primero se lee la fecha de la lista (data/<lista>/catalog_diff.json)
+    if (!yaCargo && window.OfertaUI && !window.OfertaUI.disponible()) { window.OfertaUI.cargar().then(function () { armar(true); }); return; }
+    var pa = pedidoArmado();
+    if (!pa) { a.error = 'No encontré en el chat un presupuesto para armar el equipo.'; repintar(true); return; }
+    if (!window.AI || !window.AI.chat) { a.error = 'La IA no está disponible en este plan.'; repintar(true); return; }
+    var cands = window.ArmarCotizacion.candidatos({
+      // Portátiles por categoría; un PC por pieza leída del nombre (domain/compatibilidad.js)
+      catalogo: catalogoActivo(), monto: pa.monto, tipo: pa.tipo, sinGrafica: !!pa.sinGrafica, yaTiene: pa.yaTiene || [], categoria: pa.tipo === 'portatil' ? categoria : null,
+      hay: function (sku) { return window.Existencias ? window.Existencias.de(sku) : null; },
+      // Con la fecha de la lista conocida, manda el nivel (domain/oferta.js); sin ella, el camino de antes
+      oferta: window.OfertaUI && window.OfertaUI.disponible() ? function (p) { return window.OfertaUI.de(p, 1); } : null
+    });
+    a.pedido = pa; a.opciones = null; a.error = ''; a.abierto = true;
+    if (cands.length < (pa.tipo === 'portatil' ? 1 : 4)) { a.error = catalogoActivo().length ? 'No hay suficientes piezas en el catálogo para ese presupuesto.' : 'Tu catálogo está vacío: cárgalo en Catálogo para armar opciones.'; repintar(true); return; }
+    a.cargando = true; repintar(true);
+    var conv = _conv.id;
+    var ins = window.ArmarCotizacion.instrucciones({ candidatos: cands, monto: pa.monto, tipo: pa.tipo, sinGrafica: !!pa.sinGrafica, yaTiene: pa.yaTiene || [], uso: pa.uso, texto: pa.texto });
+    window.AI.chat({ perfil: 'armar', system: ins.system, messages: [{ rol: 'usuario', texto: ins.usuario }], json: true, max_tokens: 8192 }).then(function (r) {
+      var op = window.ArmarCotizacion.leer(r && r.texto, { candidatos: cands, monto: pa.monto, tipo: pa.tipo, sinGrafica: !!pa.sinGrafica, yaTiene: pa.yaTiene || [] });
+      if (_armado.conv !== conv) return;
+      _armado.cargando = false; _armado.opciones = op; _armado.abierto = true;
+      if (window.tacto) tacto.sentir('exito');
+      repintar(true);
+    }).catch(function (e) {
+      if (_armado.conv !== conv) return;
+      _armado.cargando = false;
+      _armado.error = (e && e.message) || 'La IA no pudo armar las opciones.';
+      repintar(true);
+    });
+  }
+
+  // Una opción o lo elegido en el menú → cotización de este cliente; si se pide, sale al chat
+  function cotizarCon(productos, yEnviar, texto) {
+    if (!window.CotizacionImagen || !productos.length) return Promise.resolve();
+    var d = datos();
+    var id = window.CotizacionImagen.armar({ cliente: d.nombre || _conv.nombre || '', tel: _conv.id, productos: productos });
+    if (!id) { toast('No se pudo armar la cotización', 'warn'); return Promise.resolve(); }
+    cambiar(function (f) { f.cotId = id; });
+    menu().abierto = false; menu().sel = {};
+    repintar(true);
+    if (yEnviar) return enviarImagen(texto);
+    toast('Cotización armada: queda en Cotizar y en su ficha', 'success');
+    return Promise.resolve();
+  }
+  function comoProducto(sku, nombre, precio, oferta) {
+    var p = productoCatalogo(sku) || {};
+    var o = { sku: String(sku), name: p.name || nombre, price: precio > 0 ? precio / 1000 : (p.price != null ? p.price : 0), _cat: p._cat || null, qty: 1, source: p._listSource };
+    // Nivel A-D, fuente del precio y fecha de la fuente (domain/oferta.js)
+    if (oferta && oferta.nivel) { o.nivel = oferta.nivel; o.fuente = 'lista'; o.fechaFuente = (window.OfertaUI && window.OfertaUI.fechaLista && window.OfertaUI.fechaLista()) || null; }
+    return o;
+  }
+
   // ── Cotizaciones de este cliente ─────────────────────────
   function cotizaciones() {
     if (typeof getHist !== 'function' || !_conv) return [];
-    var tel = diez(_conv.id);
+    var tel = telChat(_conv.id);
     var nombres = [normal(_conv.nombre), normal(datos().nombre)].filter(Boolean);
     return getHist().map(function (x, i) { return { x: x, i: i }; }).filter(function (p) {
       var x = p.x;
@@ -217,7 +543,7 @@
     if (!p || !_conv || p.x.clienteTel || p.x._piiLocked) return;
     var h = getHist(), x = h[p.i];
     if (!x || x.id !== p.x.id) return;
-    x.clienteTel = diez(_conv.id);
+    x.clienteTel = telChat(_conv.id);
     try { _ls.setJSON(histKey(), h); } catch (e) { return; }
     if (x.id && window._slQuotesSync) _slQuotesSync.pushCrm(x.id, { clienteTel: x.clienteTel });
   }
@@ -318,7 +644,18 @@
     var d = datos();
     var nom = primerNombre(d.nombre || (_conv && _conv.nombre));
     var hola = 'Hola' + (nom ? ' ' + nom : '');
-    if (clave === 'pedirDatos' || clave === 'datosPago') return window.Empresa ? Empresa.mensaje(clave, { nombre: nom }) : '';
+    if (clave === 'pedirDatos') return window.Empresa ? Empresa.mensaje(clave, { nombre: nom }) : '';
+    if (clave === 'datosPago') {
+      // Con el total y la referencia: el cliente sabe cuánto pagar y el
+      // comprobante que mande queda unido a esa venta (Pagos.nuevo)
+      var base = window.Empresa ? Empresa.mensaje(clave, { nombre: nom }) : '';
+      if (!base) return '';
+      var fP = ficha(), cP = cotizacionElegida(cotizaciones());
+      var total = fP.ventaTotal || (cP ? cP.x.total : 0);
+      var ref = fP.ventaNumero ? 'venta ' + fP.ventaNumero : cP ? 'cotización #' + numCot(cP.x) : '';
+      return (total ? 'Total a pagar: ' + pesos(total) + (ref ? ' (' + ref + ')' : '') + '\n\n' : '') + base
+        + (/pantallazo|comprobante/i.test(base) ? '' : '\n\nCuando pagues, mándame el pantallazo del comprobante por aquí.');
+    }
     if (clave === 'envio') {
       var ce = cotizacionElegida(cotizaciones());
       var e = envioDe(ce, d);
@@ -369,7 +706,16 @@
     if (f.pagoEstado === 'aprobado') return { eti: 'Listo', titulo: 'Pago aprobado', txt: 'Venta ' + (f.ventaNumero || '') + (f.pagoNota ? ' · ' + f.pagoNota : '') + '. Avísale que recibimos su pago.', btn: ['msg:pagoRecibido', 'wa', 'Avisar que recibimos el pago'], alt: ['ver-pagos', 'Ver el comprobante'] };
     if (f.pagoEstado === 'rechazado') return { eti: 'Hay que resolverlo', titulo: 'Pago rechazado', txt: (f.pagoNota ? f.pagoNota + '. ' : '') + 'Pídele otro comprobante o vuelve a mandarle los datos para pagar.', btn: ['comprobante', 'pago', 'Adjuntar otro comprobante'], alt: ['msg:datosPago', 'Enviar datos para pagar'] };
     if (f.pagoAt) return { eti: 'En revisión', titulo: 'Pago en revisión', txt: 'Venta ' + (f.ventaNumero || '') + '. El jefe revisa el comprobante en Pagos; te aviso aquí apenas lo apruebe.', btn: ['ver-pagos', 'pago', 'Ver en Pagos'], alt: ['msg:pagoRecibido', 'Avisar que recibimos el pago'] };
+    // Fase 2: si el cliente ya mandó la imagen por WhatsApp, se usa con un clic
+    var img = imagenDelChat(f);
+    if (img && f.ventaNumero && (!f.pagoAt || f.pagoEstado === 'rechazado') && (!f.imagenUsada || f.imagenUsada !== img.id)) {
+      return { eti: 'Siguiente paso', titulo: 'Mandó una imagen', txt: 'Llegó a las ' + hora(ms(img.at)).replace(/\.$/, '') + '. Si es el comprobante de la venta ' + f.ventaNumero + ', pásala a Pagos: la IA lee el valor y la referencia.', btn: ['comprobante-chat', 'pago', 'Usar la imagen del chat'], alt: ['comprobante', 'Adjuntar otro archivo'] };
+    }
     if (f.ventaNumero) return { eti: 'Siguiente paso', titulo: 'Espera el pago', txt: 'Venta ' + f.ventaNumero + '. Cuando te mande el pantallazo, adjúntalo y queda unido a la venta.', btn: ['comprobante', 'pago', 'Adjuntar comprobante'], alt: ['msg:datosPago', 'Enviar datos para pagar'] };
+    // Llegó un mensaje con datos que no se aplicó solo (contradice lo escrito)
+    if (!datosOk(d) && det && f.datosMsgId !== det.id) {
+      return { eti: 'Siguiente paso', titulo: 'Llegaron sus datos', txt: 'Los mandó a las ' + hora(det.at).replace(/\.$/, '') + ' y no coinciden con lo que estaba escrito. Revísalos y úsalos.', btn: ['usar-detectados', 'leer', 'Usar sus datos'], alt: ['pegar', 'Pegar otros'] };
+    }
     if (datosOk(d)) {
       var pedTodo = cot ? [] : pedidos();
       var resumen = cot ? (cot.x.items || []).length + ' productos · ' + pesos(cot.x.total)
@@ -378,14 +724,19 @@
       // Inventario: si algo no alcanza, se dice antes de vender.
       var faltan = cot && window.Existencias ? window.Existencias.faltantes(cot.x.items) : [];
       if (faltan.length) resumen += '. Ojo: ' + faltan.map(function (x) { return x.nombre.split(' ').slice(0, 4).join(' ') + ' (hay ' + x.hay + ')'; }).join(', ');
-      return { eti: 'Siguiente paso', titulo: 'Todo listo para vender', txt: (det && f.datosMsgId === det.id ? 'Leí sus datos del mensaje de las ' + hora(det.at) + '. ' : '') + resumen + '.', btn: ['vender', 'venta', 'Crear la venta'], alt: ['msg:datosPago', 'Enviar datos para pagar'] };
+      return { eti: 'Siguiente paso', titulo: 'Todo listo para vender', txt: (det && f.datosMsgId === det.id ? 'Leí sus datos del mensaje de las ' + hora(det.at).replace(/\.$/, '') + '. ' : '') + resumen + '.', btn: ['vender', 'venta', 'Crear la venta'], alt: ['msg:datosPago', 'Enviar datos para pagar'] };
     }
     if (!cot) {
+      // "Un PC de 5 millones": la IA propone 3 opciones (domain/armar-cotizacion.js)
+      var pa = pedidoArmado();
+      if (pa) return { eti: 'Siguiente paso', titulo: 'Pidió un ' + (pa.tipo === 'portatil' ? 'portátil' : 'PC') + ' de ' + pesos(pa.monto), txt: 'Te propongo 3 opciones con piezas del catálogo que hay en bodega, cada una con su texto de venta.' + (pa.uso ? ' Uso: ' + pa.uso + '.' : ''), btn: ['armar', 'armar', 'Proponer 3 opciones'], alt: ['cotizar-menu', 'Buscar referencias'] };
       var ped = pedidos();
-      if (ped.length) return { eti: 'Siguiente paso', titulo: 'Pidió ' + ped[0].nombre.split(' ').slice(0, 5).join(' ') + (ped.length > 1 ? ' y ' + (ped.length - 1) + ' más' : ''), txt: 'Arma la cotización con lo que pidió y mándale la imagen de siempre: queda copiada para pegarla en su WhatsApp.', btn: ['cotizar-enviar', 'cotizar', 'Cotizar y enviar la imagen'], alt: ['cotizar', 'Armarla a mano en Cotizar'] };
-      return { eti: 'Siguiente paso', titulo: 'Cotízale lo que pidió', txt: 'Se abre Cotizar con el nombre de ' + nom + ' ya puesto. Si ya tiene una cotización, elígela abajo.', btn: ['cotizar', 'cotizar', 'Cotizar para ' + nom], alt: null };
+      if (ped.length) return { eti: 'Siguiente paso', titulo: 'Pidió ' + ped[0].nombre.split(' ').slice(0, 5).join(' ') + (ped.length > 1 ? ' y ' + (ped.length - 1) + ' más' : ''), txt: 'Arma la cotización con lo que pidió y mándale la imagen al chat.', btn: ['cotizar-enviar', 'cotizar', 'Cotizar y enviar la imagen'], alt: ['cotizar-menu', 'Ver otras referencias'] };
+      return { eti: 'Siguiente paso', titulo: 'Cotízale lo que pidió', txt: 'Busca las referencias aquí mismo, agrégalas y mándale la cotización sin salir del chat.', btn: ['cotizar-menu', 'buscar', 'Ver referencias del catálogo'], alt: ['cotizar', 'Abrir Cotizar'] };
     }
-    if (f.pedidoAt) return { eti: 'Esperando al cliente', titulo: 'Esperando sus datos', txt: 'Se los pediste ' + hace(f.pedidoAt) + '. Cuando responda por aquí, la app los lee sola.', btn: ['pegar', 'leer', 'Pegar su respuesta'], alt: ['msg:pedirDatos', 'Volver a pedir'] };
+    // Pedidos por el botón, por otro asesor o por el Asesor IA en el chat
+    var pedidoAt = Math.max(f.pedidoAt || 0, pedidoEnChat());
+    if (pedidoAt) return { eti: 'Esperando al cliente', titulo: 'Esperando sus datos', txt: 'Se los pidieron ' + hace(pedidoAt) + '. Cuando responda por aquí, la app los lee sola.', btn: ['pegar', 'leer', 'Pegar su respuesta'], alt: ['msg:pedirDatos', 'Volver a pedir'] };
     return { eti: 'Siguiente paso', titulo: 'Pídele sus datos', txt: 'Un solo mensaje con todo: nombre, cédula, dirección de envío y correo para la factura.', btn: ['msg:pedirDatos', 'wa', 'Pedir datos por WhatsApp'], alt: ['pegar', 'Ya me los mandó: pegarlos'] };
   }
 
@@ -427,6 +778,8 @@
     // valor a la derecha). "Editar" las vuelve campos para corregir.
     var leidosChat = f.datosAt && f.origen && Object.keys(f.origen).length;
     var completos = datosOk(d);
+    // Lo leído por patrón (sin etiqueta "Cédula:") se marca "Revisar"; un clic lo confirma todo
+    var porRevisar = f.origen ? Object.keys(f.origen).filter(function (k) { return f.origen[k] === 'patron' && d[k]; }).length : 0;
     var editando = _editar || _pegar || (!completos && !leidosChat && (d.documento || d.direccion || d.correo));
     var fila = function (k, eti, valor) {
       var o = f.origen && f.origen[k];
@@ -439,11 +792,11 @@
       + fila('documento', d.tipoDoc === 'NIT' ? 'NIT' : 'Cédula', docTxt)
       + fila('direccion', 'Dirección', d.direccion)
       + fila('correo', 'Correo', d.correo)
-      + (d.telefono && d.telefono !== diez(c.id) ? fila('telefono', 'Teléfono', d.telefono) : '')
+      + (d.telefono && d.telefono !== telChat(c.id) ? fila('telefono', 'Teléfono', d.telefono) : '')
       + '</div>';
     var datosHtml = '<section class="fc-sec"><header><h3>Datos para la factura</h3>'
       + (editando ? '<button type="button" class="fc-link" data-fc="pegar">' + svg('leer') + 'Leer de un mensaje</button>'
-        : '<span class="fc-cab-der">' + (leidosChat ? (f.datosMsgId ? 'Leídos del chat' : 'Leídos del texto pegado') + ' · ' : '') + '<button type="button" class="fc-link fc-link-plano" data-fc="editar">' + (d.nombre || d.documento ? 'Editar' : 'Agregar') + '</button></span>')
+        : '<span class="fc-cab-der">' + (porRevisar ? '<button type="button" class="fc-link fc-link-plano" data-fc="confirmar-datos">Confirmar todo</button> · ' : leidosChat ? (f.datosMsgId ? 'Leídos del chat' : 'Leídos del texto pegado') + ' · ' : '') + '<button type="button" class="fc-link fc-link-plano" data-fc="editar">' + (d.nombre || d.documento ? 'Editar' : 'Agregar') + '</button></span>')
       + '</header>'
       + nuevoDet
       + (_pegar ? '<div class="fc-pegar"><textarea id="fcPegar" rows="4" placeholder="Pega aquí la respuesta del cliente"></textarea><div class="fc-fila-btn"><button type="button" class="fc-alt" data-fc="cerrar-pegar">Cancelar</button><button type="button" class="fc-btn-tinta" data-fc="leer">Leer datos</button></div></div>' : '')
@@ -500,14 +853,18 @@
     }
     var ciudad = d.direccion && d.direccion.indexOf(',') > 0 ? d.direccion.split(',').pop().trim() : '';
     if (ciudad && ciudad.length <= 24) sub.push(ciudad);
-    if (!sub.length) sub.push('+' + c.id);
+    if (!sub.length) sub.push(numChat(c.id));
 
     // Lo que pidió en el chat, con precio y existencias (si no está ya en su cotización)
     var ped = pedidos().filter(function (r) { return !cot || !(cot.x.items || []).some(function (it) { return String(it.sku) === r.sku; }); });
     var pedHtml = ped.length ? '<section class="fc-sec fc-pedido"><header><h3>Pidió en el chat</h3></header><ul>'
       + ped.map(function (r) {
           var ex = window.Existencias ? window.Existencias.etiqueta(r.sku, 1) : '';
-          return '<li><label><input type="checkbox" data-fc-ped="' + esc(r.sku) + '" checked><span>' + esc(r.nombre) + '</span></label><b>' + esc(pesos(r.precio)) + '</b>' + (ex ? '<i>' + ex + '</i>' : '') + '</li>';
+          // Con la fecha de la lista conocida, el nivel de la oferta (y "Lo tengo" si no se puede afirmar disponibilidad)
+          var of = window.OfertaUI && window.OfertaUI.disponible() ? window.OfertaUI.de(r, 1) : null;
+          var nivel = of ? ' ' + window.OfertaUI.etiqueta(of) + (of.puedeAfirmarDisponible ? '' : ' <button type="button" class="of-lotengo" data-fc="lo-tengo" data-sku="' + esc(r.sku) + '" data-n="1">Lo tengo (1)</button>') : '';
+          var vecP = window.VecinosUI && of ? window.VecinosUI.lineaVecino(r.sku) + '<span class="vc-acc">' + window.VecinosUI.accionesLinea(r.sku, r.nombre, of, 1) + '</span>' : '';
+          return '<li><label><input type="checkbox" data-fc-ped="' + esc(r.sku) + '" checked><span>' + esc(r.nombre) + '</span></label><b>' + esc(pesos(r.precio)) + '</b>' + (of ? nivel : (ex ? '<i>' + ex + '</i>' : '')) + vecP + '</li>';
         }).join('') + '</ul>'
       + '<div class="fc-fila-btn"><button type="button" class="fc-alt" data-fc="cotizar-pedido">' + (cot ? 'Agregar a una cotización nueva' : 'Solo cotizar') + '</button><button type="button" class="fc-btn-tinta" data-fc="cotizar-enviar">Cotizar y enviar la imagen</button></div></section>' : '';
 
@@ -515,15 +872,63 @@
       + '<div class="fc-quien"><span class="fc-av ' + (window.tonoAvatar ? window.tonoAvatar(c.nombre || c.id) : '') + '">' + esc(ini) + '</span><div><b>' + esc(nombre) + '</b><span>' + esc(sub.join(' · ')) + '</span></div>'
       + '<button type="button" class="fc-ico" data-fc="copiar-num" aria-label="Copiar número +' + esc(c.id) + '" title="Copiar número +' + esc(c.id) + '">' + svg('copiar') + '</button></div>'
       + '<ol class="fc-pasos" aria-label="Avance de la venta">' + pasos + '</ol>'
-      + '<div class="fc-proximo fc-arte' + (_ultimoPaso !== c.id + p.titulo ? ' fc-cambia' : '') + '"><p>' + esc(p.eti) + '</p><h2>' + esc(p.titulo) + '</h2><span>' + esc(p.txt) + '</span>' + accion + alt + '</div>'
-      + pedHtml + datosHtml + cotHtml + facturaHtml(f)
+      + avisoListaHtml() + armadoHtml() + menuHtml()
+      // Lo que no se usa en esta etapa va plegado en una línea
+      + (pedHtml ? plegable('ped', paso <= 1, 'Pidió en el chat', ped.length + (ped.length === 1 ? ' producto' : ' productos'), pedHtml) : '')
+      + plegable('datos', !(paso >= 2 && completos && !porRevisar && !editando && !nuevoDet), 'Datos para la factura', [d.nombre, docTxt].filter(Boolean).join(' · ') || 'Completos', datosHtml)
+      + cotHtml + facturaHtml(f)
       // Su historia con la tienda (ui/historia-cliente.js): cifras,
       // sugerencia y detalle, debajo de lo que se usa para vender.
-      + (hist ? '<section class="fc-sec fc-hist-sec"><header><h3>Su historia con la tienda</h3></header>' + window.HistoriaChat.resumenHtml(hist) + '</section>' + window.HistoriaChat.detalleHtml(hist, c.id) : '')
+      + (hist ? '<section class="fc-sec fc-hist-sec"><header><h3>Su historia con la tienda</h3></header>' + window.HistoriaChat.resumenHtml(hist) + '</section>'
+        + (window.HistoriaChat.detalleHtml(hist, c.id) ? plegable('hist', false, 'Detalle de su historia', 'Lo que cotizó, compró y no compró', window.HistoriaChat.detalleHtml(hist, c.id)) : '') : '')
       + rapidos
       + '</div>';
+    // El siguiente paso no va en la columna: va sobre el redactor (pintarPaso)
+    _pasoEtapa = paso;
+    _pasoHtml = '<div class="fc-proximo fc-arte fc-paso' + (_ultimoPaso !== c.id + p.titulo ? ' fc-cambia' : '') + '"><div class="fc-paso-txt"><p>' + esc(p.eti) + '</p><h2>' + esc(p.titulo) + '</h2><span>' + esc(p.txt) + '</span></div><div class="fc-paso-acc">' + accion + alt + '</div></div>';
     _ultimoPaso = c.id + p.titulo;
     return out;
+  }
+
+  // Una sola tarjeta de "siguiente paso", sobre el redactor del chat. Si la
+  // propuesta (ui/propuesta.js) o el borrador del Asesor IA ya piden una
+  // acción, esa manda y esta no se muestra: nunca dos cosas pidiendo a la vez.
+  // Mientras se está cotizando (etapa 0 o 1) manda la propuesta; con los datos
+  // o la venta ya en marcha manda esta tarjeta, y la detección de "lo que
+  // pide" (sin propuesta guardada) se esconde para no volver a ofrecer.
+  var _pasoHtml = '', _pasoEtapa = 0;
+  function pintarPaso() {
+    var w = document.getElementById('waPaso');
+    if (!w) return;
+    if (!w.dataset.fc) { w.dataset.fc = '1'; w.addEventListener('click', alClic); }
+    var pr = document.getElementById('waPropuestaWrap'), bo = document.getElementById('waBorradorWrap');
+    var guardada = _conv && window.PropuestasDB && window.PropuestasDB.de ? window.PropuestasDB.de(_conv.id) : null;
+    var pl = document.getElementById('waPlantilla'); // ventana de 24 h cerrada: la plantilla es el paso
+    if (pr) pr.hidden = (_pasoEtapa >= 2 && !guardada) || !!(pl && !pl.hidden);
+    // La propuesta manda cuando tiene algo propio que hacer: un borrador o algo
+    // listo para responder, o el cliente ya aceptó ("Apartar y crear la venta"
+    // es mejor que "Crear la venta": aparta las unidades). Ya enviada o
+    // esperando una confirmación, manda esta tarjeta y la propuesta queda como
+    // información, sin su "Enviar de nuevo".
+    var card = pr && !pr.hidden ? pr.querySelector('.pr-card') : null;
+    var est = card ? ((/\bpr-est-([a-z_]+)/.exec(card.className) || [])[1] || '') : '';
+    var propuestaManda = !!card && (['borrador', 'listo', 'aceptada', 'apartada'].indexOf(est) >= 0
+      || (!est && _pasoEtapa < 2 && !!card.querySelector('.pr-btn-tinta')));
+    if (pr) pr.classList.toggle('pr-quieta', !!card && !propuestaManda);
+    var otraPide = propuestaManda || !!(bo && bo.innerHTML.trim()) || !!(pl && !pl.hidden);
+    w.hidden = otraPide || !_pasoHtml;
+    w.innerHTML = w.hidden ? '' : _pasoHtml;
+  }
+
+  // Sección plegada: una línea que se despliega con un clic (queda abierta en
+  // ese chat). abiertaPorDefecto depende de la etapa de la venta.
+  var _abiertas = {};
+  function plegable(id, abiertaPorDefecto, titulo, resumen, contenido) {
+    var k = (_conv ? _conv.id : '') + '|' + id;
+    if (k in _abiertas ? _abiertas[k] : abiertaPorDefecto) return contenido;
+    return '<button type="button" class="fc-plegado" data-fc="desplegar:' + id + '" aria-expanded="false">'
+      + '<span><b>' + esc(titulo) + '</b>' + (resumen ? '<small>' + esc(resumen) + '</small>' : '') + '</span>'
+      + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
   }
 
   function repintar(forzar) {
@@ -531,36 +936,87 @@
     // No se redibuja mientras se escribe en la ficha (se perdería el cursor).
     if (!forzar && _ctx.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     _ctx.innerHTML = html();
+    pintarPaso();
+    pintarModalArmado();
   }
 
   // ── Acciones ─────────────────────────────────────────────
-  function crearVenta() {
+  // "Crear la venta": un clic. La IA (perfil 'venta', Haiku) lee la
+  // conversación por dentro y completa lo que los patrones no vieron:
+  // productos y cantidades sin cotización, medio de pago, abono, datos del
+  // cliente que falten. Lo que ya se sabía (cotización, datos leídos o
+  // corregidos a mano) manda. Si la IA tarda o falla, la venta se arma igual
+  // con lo de siempre. Nunca se registra sola.
+  var _creandoVenta = false;
+  function textoDelChat() {
+    return _mensajes.filter(function (m) { return m && m.texto; }).slice(-20).map(function (m) {
+      return (esSaliente(m) ? 'Asesor: ' : 'Cliente: ') + String(m.texto).slice(0, 400);
+    }).join('\n');
+  }
+  function leerVentaDelChat(cot) {
+    if (!window.PrepararVenta || !window.AI || !window.AI.chat) return Promise.resolve(null);
+    var texto = textoDelChat();
+    if (!texto) return Promise.resolve(null);
+    var enCot = cot ? (cot.x.items || []).map(function (it) { return { sku: String(it.sku), nombre: it.name, precio: Math.round(Number(it.price) * 1000), cantidad: Number(it.qty) || 1 }; }) : [];
+    var ix = indiceCatalogo();
+    var cands = PrepararVenta.candidatos(texto, {
+      cotizacion: enCot,
+      detectar: function (t) { return ix ? window.DetectarProductos.en(t, ix, 6) : []; }
+    });
+    var medios = window.Empresa && Empresa.mediosPago ? Empresa.mediosPago() : [];
+    var ins = PrepararVenta.instrucciones({ texto: texto, candidatos: cands, medios: medios });
+    var ia = window.AI.chat({ perfil: 'venta', system: ins.system, messages: [{ rol: 'usuario', texto: ins.usuario }], json: true, max_tokens: 700 })
+      .then(function (r) { return PrepararVenta.leer(r && r.texto, { candidatos: cands, medios: medios }); });
+    var limite = new Promise(function (ok) { setTimeout(function () { ok(null); }, 9000); });
+    return Promise.race([ia, limite]).catch(function () { return null; });
+  }
+  function crearVenta(btn) {
     if (!window.TiendaVender || !TiendaVender.prellenar) { toast('Vender no está disponible en este plan', 'warn'); return; }
+    if (_creandoVenta) return;
     var d = datos(), f = ficha();
     var cot = cotizacionElegida(cotizaciones());
-    _ventaDesde = _conv.id;
+    var conv = _conv;
+    _ventaDesde = conv.id;
     // Con qué dijo que paga ("ya transferí por Nequi"), en sus últimos mensajes
     var medio = '';
     if (window.ExtraerDatos && ExtraerDatos.medioPago && window.Empresa) {
       for (var i = _mensajes.length - 1; i >= 0 && i >= _mensajes.length - 10 && !medio; i--) {
-        if (_mensajes[i] && _mensajes[i].texto) medio = ExtraerDatos.medioPago(_mensajes[i].texto, Empresa.mediosPago());
+        if (_mensajes[i] && !esSaliente(_mensajes[i]) && _mensajes[i].texto) medio = ExtraerDatos.medioPago(_mensajes[i].texto, Empresa.mediosPago());
       }
     }
     // Sin cotización (compra directa): lo que pidió en el chat entra a la venta
     var items = cot ? cot.x.items || [] : pedidos().map(function (r) {
       var p = productoCatalogo(r.sku) || {};
-      return { sku: r.sku, name: p.name || r.nombre, price: p.price != null ? p.price : r.precio / 1000, _cat: p._cat || r.categoria || null, qty: 1 };
+      return { sku: r.sku, name: p.name || r.nombre, price: r.precio > 0 ? r.precio / 1000 : (p.price != null ? p.price : 0), _cat: p._cat || r.categoria || null, qty: 1 };
     });
-    TiendaVender.prellenar({
-      cliente: d,
-      detectados: f.origen || {},
-      items: items,
-      referencia: cot ? 'Cot. ' + numCot(cot.x) : '',
-      medio: medio,
-      chat: _conv.id,
-      chatNombre: d.nombre || _conv.nombre || ''
-    }).then(function (ok) {
-      if (ok) toast(datosOk(d) ? 'Venta armada con el cliente y su cotización: revisa y registra' : 'Completa los datos que faltan y registra', 'success');
+    _creandoVenta = true;
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn._txt = btn.textContent; btn.textContent = 'Preparando la venta…'; }
+    leerVentaDelChat(cot).then(function (b) {
+      var cliente = Object.assign({}, d), detectados = Object.assign({}, f.origen || {}), tipo = '', abono = 0;
+      if (b) {
+        ['documento', 'nombre', 'telefono', 'correo', 'direccion'].forEach(function (k) {
+          if (!cliente[k] && b.cliente[k]) { cliente[k] = b.cliente[k]; detectados[k] = 'patron'; }
+        });
+        if (!d.documento && b.cliente.documento) cliente.tipoDoc = b.cliente.tipoDoc;
+        // Sin cotización, la IA trae productos y cantidades (solo del catálogo)
+        if (!cot && b.items.length) items = b.items.map(function (it) {
+          var p = productoCatalogo(it.sku) || {};
+          return { sku: it.sku, name: p.name || it.nombre, price: p.price != null ? p.price : it.precio / 1000, _cat: p._cat || null, qty: it.cantidad };
+        });
+        if (!medio && b.pago.medio) medio = b.pago.medio;
+        if (b.tipo === 'remision') { tipo = 'remision'; abono = b.pago.valor || 0; }
+      }
+      return TiendaVender.prellenar({
+        cliente: cliente, detectados: detectados, items: items,
+        referencia: cot ? 'Cot. ' + numCot(cot.x) : '',
+        medio: medio, tipo: tipo, abono: abono,
+        chat: conv.id, chatNombre: cliente.nombre || conv.nombre || ''
+      }).then(function (ok) {
+        if (ok) toast(datosOk(cliente) ? 'Venta lista: revisa y registra' : 'Venta lista: completa lo marcado y registra', 'success');
+      });
+    }).then(function () {
+      _creandoVenta = false;
+      if (btn && document.body.contains(btn)) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = btn._txt || 'Crear la venta'; }
     });
   }
 
@@ -574,7 +1030,7 @@
     var d = datos();
     var productos = lista.map(function (r) {
       var p = productoCatalogo(r.sku) || {};
-      return { sku: r.sku, name: p.name || r.nombre, price: p.price != null ? p.price : r.precio / 1000, _cat: p._cat || null, qty: 1, source: p._listSource };
+      return { sku: r.sku, name: p.name || r.nombre, price: r.precio > 0 ? r.precio / 1000 : (p.price != null ? p.price : 0), _cat: p._cat || null, qty: 1, source: p._listSource };
     });
     var id = window.CotizacionImagen.armar({ cliente: d.nombre || _conv.nombre || '', tel: _conv.id, productos: productos });
     if (!id) { toast('No se pudo armar la cotización', 'warn'); return; }
@@ -583,16 +1039,18 @@
     if (yEnviar) enviarImagen(); else toast('Cotización armada: queda en Cotizar y en su ficha', 'success');
   }
 
-  function enviarImagen() {
+  function enviarImagen(venta) {
     var cot = cotizacionElegida(cotizaciones());
     if (!cot || !window.CotizacionImagen) { toast('Este cliente todavía no tiene cotización', 'warn'); return; }
     if (!window.CotizacionImagen.abrir(cot.x.id)) { toast('No se pudo abrir la cotización', 'warn'); return; }
     var nom = primerNombre(datos().nombre || _conv.nombre);
-    var texto = 'Hola' + (nom ? ' ' + nom : '') + ', te envío tu cotización #' + numCot(cot.x) + '.';
+    // Con texto de venta (opción armada por la IA) va primero ese texto
+    var texto = 'Hola' + (nom ? ' ' + nom : '') + ', te envío tu cotización #' + numCot(cot.x) + '.' + (typeof venta === 'string' && venta ? ' ' + venta : '');
     var id = _conv.id;
     if (window.showToast) showToast('Preparando la imagen de la cotización…', 'info', null, 1500);
-    window.CotizacionImagen.enviar({ waId: id, texto: texto, alListo: function (r) {
+    return window.CotizacionImagen.enviar({ waId: id, texto: texto, alListo: function (r) {
       registrarEnviado(id, texto, r.miniatura);
+      if (window.PropuestaUI && window.PropuestaUI.enviadaFuera) window.PropuestaUI.enviadaFuera(id);
       if (window.tacto) tacto.sentir('exito');
     } }).catch(function (e) { toast(e.message || 'No se pudo generar la imagen', 'warn'); });
   }
@@ -601,10 +1059,19 @@
   // existencias. Queda en el cuadro de texto para revisarla antes de enviar.
   function sugerirRespuesta() {
     if (!window.AI || !window.AI.chat) return Promise.reject(new Error('La IA no está disponible en este plan'));
+    if (window.OfertaUI && !window.OfertaUI.disponible() && !sugerirRespuesta._cargo) {
+      sugerirRespuesta._cargo = true;
+      return window.OfertaUI.cargar().then(function () { sugerirRespuesta._cargo = false; return sugerirRespuesta(); });
+    }
     var d = datos();
     var nom = primerNombre(d.nombre || (_conv && _conv.nombre));
-    var ultimos = _mensajes.filter(function (m) { return m && m.texto; }).slice(-6).map(function (m) { return (m.saliente ? 'Asesor: ' : 'Cliente: ') + m.texto; }).join('\n');
+    var ultimos = _mensajes.filter(function (m) { return m && m.texto; }).slice(-6).map(function (m) { return (esSaliente(m) ? 'Asesor: ' : 'Cliente: ') + m.texto; }).join('\n');
     var prods = pedidos().map(function (r) {
+      if (window.OfertaUI && window.OfertaUI.disponible()) {
+        // El precio de referencia de un nivel D es solo para el vendedor: nunca va al modelo
+        var of = window.OfertaUI.de(r, 1);
+        return '- ' + r.nombre + ' | nivel ' + of.nivel + (of.puedeDarPrecio ? ' | ' + pesos(of.precio) : ' | sin precio') + ' | frase: ' + of.frase;
+      }
       var ex = window.Existencias ? window.Existencias.de(r.sku) : null;
       return '- ' + r.nombre + ' | ' + pesos(r.precio) + (ex === null ? '' : ' | ' + (ex > 0 ? ex + ' en bodega' : 'agotado'));
     }).join('\n');
@@ -612,6 +1079,7 @@
     var yo = String(((window._slAuth && window._slAuth.currentUser) || {}).displayName || '').split(' ')[0];
     var sistema = 'Eres asesor de ventas de una tienda de tecnología en Colombia y respondes por WhatsApp. Escribe UNA respuesta corta (máximo 3 frases), cálida y concreta, en español de Colombia, sin emojis. '
       + 'Usa solo los productos, precios y existencias que te doy; si algo está agotado dilo y ofrece la alternativa de la lista. No inventes precios ni productos. '
+      + 'Si un producto trae nivel y frase, usa esa frase tal cual para la disponibilidad: nunca digas que hay unidades ni prometas entrega si la frase no lo dice, y si no trae precio no lo des. '
       + 'Si falta información para cotizar, haz una sola pregunta. Devuelve solo el texto del mensaje.';
     var usuario = 'Cliente: ' + (nom || 'sin nombre') + (yo ? '\nAsesor: ' + yo : '')
       + '\n\nConversación reciente:\n' + (ultimos || '(sin mensajes)')
@@ -619,6 +1087,34 @@
       + (cot ? '\n\nYa tiene la cotización #' + numCot(cot.x) + ' por ' + pesos(cot.x.total) + '.' : '');
     return window.AI.chat({ perfil: 'texto', system: sistema, messages: [{ rol: 'usuario', texto: usuario }], max_tokens: 300 })
       .then(function (r) { return String((r && r.texto) || '').trim(); });
+  }
+
+  // La última imagen que mandó el cliente después de la venta (fase 2: la
+  // descarga api/whatsapp-media.js con el token de la tienda).
+  function imagenDelChat(f) {
+    if (!window.WaApi || !WaApi.activa()) return null;
+    for (var i = _mensajes.length - 1; i >= 0; i--) {
+      var m = _mensajes[i];
+      // El cliente suele mandar la foto antes de que se cree la venta: vale
+      // hasta 2 h antes, o 24 h si su texto habla del pago
+      var dicePago = /pag|compro|transf|nequi|davi|consign|abono/i.test(String(m && m.texto || ''));
+      if (m && m.dir !== 'out' && m.tipo === 'image' && m.mediaId && ms(m.at) >= (f.ventaAt || 0) - (dicePago ? 24 * 3600000 : 2 * 3600000)) return m;
+    }
+    return null;
+  }
+  function usarImagenDelChat() {
+    var f = ficha(), d = datos(), m = imagenDelChat(f);
+    if (!m || !window.Pagos) return;
+    toast('Trayendo la imagen de WhatsApp…', 'info');
+    window._slAuth.currentUser.getIdToken().then(function (t) {
+      return fetch('/api/whatsapp-media?id=' + encodeURIComponent(m.mediaId), { headers: { Authorization: 'Bearer ' + t } });
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'No se pudo traer la imagen'); return j; }); })
+      .then(function (j) {
+        var bin = atob(j.base64), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        Pagos.nuevo(new Blob([arr], { type: j.mime }), { cliente: d.nombre, valor: f.ventaTotal || 0, venta: f.ventaNumero || '' });
+        cambiar(function (x) { x.pagoAt = Date.now(); x.imagenUsada = m.id; });
+      }, function (e) { toast(e.message, 'warn'); });
   }
 
   function adjuntar() {
@@ -638,9 +1134,48 @@
     if (!b || !_conv) return;
     var a = b.getAttribute('data-fc');
     if (a.indexOf('msg:') === 0) { enviar(a.slice(4)); return; }
+    if (a.indexOf('desplegar:') === 0) { _abiertas[_conv.id + '|' + a.slice(10)] = true; repintar(true); return; }
     if (a === 'cotizar-enviar' || a === 'cotizar-pedido') { cotizarPedido(a === 'cotizar-enviar'); return; }
     if (a === 'enviar-imagen') { enviarImagen(); return; }
+    if (a === 'cotizar-menu') {
+      var mm = menu(); mm.abierto = !mm.abierto; repintar(true);
+      var inp = _ctx.querySelector('[data-fc-buscar]'); if (inp) inp.focus();
+      return;
+    }
+    if (a === 'lo-tengo') { loTengo(b.getAttribute('data-sku'), b.getAttribute('data-n')); return; }
+    if (a === 'menu-cerrar') { menu().abierto = false; repintar(true); return; }
+    if (a === 'sel') {
+      var ms = menu(), sku = b.getAttribute('data-sku');
+      if (ms.sel[sku]) delete ms.sel[sku];
+      else { var rr = referencias(ms.consulta).concat(pedidos()).filter(function (x) { return x.sku === sku; })[0]; if (rr) ms.sel[sku] = rr; }
+      if (window.tacto) tacto.sentir('encaje');
+      pintarMenuParcial();
+      return;
+    }
+    if (a === 'menu-enviar' || a === 'menu-abrir') {
+      var prods = elegidos().map(function (x) { return comoProducto(x.sku, x.nombre, x.precio); });
+      if (!prods.length) { toast('Agrega al menos una referencia', 'warn'); return; }
+      cotizarCon(prods, a === 'menu-enviar');
+      if (a === 'menu-abrir') { var tq2 = document.getElementById('tab-q'); if (tq2) tq2.click(); else switchTab('q'); }
+      return;
+    }
+    if (a === 'armar') { armar(); return; }
+    if (a === 'armado-abrir') { armado().abierto = true; pintarModalArmado(); return; }
+    if (a === 'armado-cerrar') { var ac = armado(); ac.abierto = false; cerrarModalArmado(); repintar(false); return; }
+    if (a === 'op-usar' || a === 'op-enviar') {
+      var op = (armado().opciones || [])[Number(b.getAttribute('data-op'))];
+      if (!op) return;
+      cotizarCon(op.piezas.map(function (x) { return comoProducto(x.sku, x.nombre, x.precio); }), a === 'op-enviar', op.texto);
+      return;
+    }
     if (a === 'facturar') { emitirFactura(); return; }
+    if (a === 'confirmar-datos') {
+      cambiar(function (f) { Object.keys(f.origen || {}).forEach(function (k) { if (f.origen[k] === 'patron') f.origen[k] = 'confirmado'; }); });
+      if (window.tacto) tacto.sentir('encaje');
+      toast('Datos confirmados', 'success');
+      repintar(false);
+      return;
+    }
     if (a === 'sumar-envio') {
       var qc = cotizacionElegida(cotizaciones());
       var en = envioDe(qc, datos());
@@ -656,9 +1191,10 @@
       var nom = datos().nombre || _conv.nombre || '';
       if (cli && nom) { cli.value = nom; cli.dispatchEvent(new Event('input', { bubbles: true })); }
       var t = document.getElementById('tab-q'); if (t) t.click(); else switchTab('q');
-      toast('Cotización para ' + (nom || '+' + _conv.id), 'info');
-    } else if (a === 'vender') crearVenta();
+      toast('Cotización para ' + (nom || numChat(_conv.id)), 'info');
+    } else if (a === 'vender') crearVenta(b);
     else if (a === 'comprobante') adjuntar();
+    else if (a === 'comprobante-chat') usarImagenDelChat();
     else if (a === 'ver-pagos') { if (window.Pagos) Pagos.abrir(); }
     else if (a === 'pegar') {
       _pegar = true; repintar(true);
@@ -686,6 +1222,7 @@
       var c = cotizacionElegida(cotizaciones());
       if (c && typeof loadHist === 'function') { loadHist(c.i); var tq = document.getElementById('tab-q'); if (tq) tq.click(); else switchTab('q'); }
     } else if (a === 'copiar-num') {
+      if (!telChat(_conv.id)) { toast('Este cliente usa nombre de usuario de WhatsApp: no comparte su número', 'info'); return; }
       var num = '+' + _conv.id;
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(num).then(function () { toast('Número copiado', 'success'); }, function () { toast(num); });
     }
@@ -693,6 +1230,7 @@
 
   var _guardarT = null;
   function alEscribir(e) {
+    if (e.target && e.target.hasAttribute('data-fc-buscar')) { menu().consulta = e.target.value; pintarMenuParcial(); return; }
     var el = e.target, k = el && el.getAttribute('data-fc-dato');
     if (!k || !_conv) return;
     clearTimeout(_guardarT);
@@ -750,7 +1288,7 @@
   function registrarEnviado(id, texto, imagen) {
     var f = leer(id);
     var e = { texto: String(texto).slice(0, 2000), at: Date.now() };
-    if (imagen && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(imagen) && imagen.length < 60000) e.imagen = imagen;
+    if (imagen && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(imagen) && imagen.length < 260000) e.imagen = imagen;
     f.enviados = (f.enviados || []).concat([e]).slice(-30);
     if (window.WaInbox && window.WaInbox.marcarRespondido) window.WaInbox.marcarRespondido(id);
     guardar(id, f);
@@ -803,10 +1341,36 @@
 
   window.FichaCliente = {
     etapa: etapaDe,
+    // Datos del cliente del chat abierto (guardados en la ficha + leídos de sus
+    // mensajes), para pasar a Vender sin redigitar (ui/propuesta.js)
+    datosCliente: function (waId) {
+      if (!_conv || _conv.id !== String(waId)) return null;
+      var d = datos(), f = ficha(), det = Object.assign({}, f.origen || {});
+      var leido = datosDeMensajes();
+      if (leido && leido.datos) {
+        ['documento', 'nombre', 'correo', 'direccion'].forEach(function (k) {
+          if (!d[k] && leido.datos[k]) { d[k] = leido.datos[k]; det[k] = (leido.datos.origen && leido.datos.origen[k]) || 'patron'; }
+        });
+        if (!f.datos || !f.datos.documento) { if (leido.datos.documento) d.tipoDoc = leido.datos.tipoDoc || d.tipoDoc; }
+      }
+      return { cliente: d, detectados: det };
+    },
     registrarEnviado: registrarEnviado,
     enviarImagen: function () { if (_conv) enviarImagen(); },
+    mostrarOpciones: function (datos) {
+      if (!_conv || !datos || !Array.isArray(datos.opciones) || !datos.opciones.length) return;
+      var a = armado();
+      a.pedido = { monto: Number(datos.monto) || 0, uso: datos.uso || '' };
+      a.opciones = datos.opciones;
+      a.cargando = false;
+      a.error = '';
+      a.abierto = true;
+      pintarModalArmado();
+    },
     sugerirRespuesta: sugerirRespuesta,
     enviados: function (id) { return (leer(id).enviados || []).slice(); },
+    // Teléfono que el asesor puso en la ficha (para clientes sin número a la vista)
+    telefono: function (id) { var d = (leer(id).datos || {}); return String(d.telefono || '').replace(/\D/g, ''); },
     // Todas las fichas de este navegador, para los recordatorios (Seguimiento)
     todas: function () {
       var out = [];
@@ -828,6 +1392,66 @@
     enviado: function (clave) {
       if (clave === 'pedirDatos') { cambiar(function (f) { f.pedidoAt = Date.now(); }); repintar(true); }
     },
+    // Datos para las variables de las respuestas rápidas (ui/respuestas-rapidas.js)
+    variables: function (conv) {
+      if (!conv) return {};
+      var guardado = _conv; _conv = conv;
+      try {
+        var d = datos(), cot = cotizacionElegida(cotizaciones());
+        var e = cot ? envioDe(cot, d) : null;
+        return {
+          nombre: d.nombre || conv.nombre || '',
+          direccion: d.direccion || '',
+          total: cot ? pesos(cot.x.total) : '',
+          cotizacion: cot ? numCot(cot.x) : '',
+          envio: e ? 'entre ' + pesos(e.desde) + ' y ' + pesos(e.hasta) + (e.ciudad ? ' a ' + e.ciudad : '') : ''
+        };
+      } catch (err) { return { nombre: conv.nombre || '' }; }
+      finally { _conv = guardado; }
+    },
+    pintarPaso: function () { pintarPaso(); },
+    // Resumen para quien toma el chat (lo pinta ui/whatsapp-inbox.js):
+    // qué pidió, qué se le ofreció por última vez y qué falta para cerrar.
+    resumen: function (conv, mensajes) {
+      if (!conv) return null;
+      var g = _conv, gm = _mensajes; _conv = conv; _mensajes = mensajes || [];
+      try {
+        var f = ficha(), d = datos(), cot = cotizacionElegida(cotizaciones());
+        var ped = pedidosCrudos().map(function (r) { return r.nombre.split(' ').slice(0, 5).join(' '); });
+        var sal = _mensajes.filter(function (m) { return esSaliente(m) && m.texto && m.tipo !== 'reaction'; });
+        var ult = sal[sal.length - 1];
+        var falta = [];
+        if (!cot && !ped.length) falta.push('saber qué busca');
+        if (!datosOk(d)) {
+          var nom = { nombre: 'nombre', documento: 'cédula', direccion: 'dirección', correo: 'correo' };
+          var sin = ['nombre', 'documento', 'direccion', 'correo'].filter(function (k) { return !d[k]; }).map(function (k) { return nom[k]; });
+          falta.push(sin.length ? 'sus datos (' + sin.join(', ') + ')' : 'revisar sus datos');
+        } else if (!f.ventaNumero) falta.push('crear la venta');
+        else if (!f.pagoAt) falta.push('el pago');
+        return {
+          pidio: cot ? 'Cotización #' + numCot(cot.x) + ' · ' + pesos(cot.x.total) : ped.length ? ped.join(', ') : '',
+          ofrecido: ult ? { texto: String(ult.texto).replace(/\*/g, '').replace(/\s+/g, ' ').slice(0, 160), por: ult.enviadoPor === 'Asesor IA' ? 'Asesor IA' : 'el equipo', at: ms(ult.at) } : null,
+          falta: falta
+        };
+      } catch (e) { return null; }
+      finally { _conv = g; _mensajes = gm; }
+    },
+    // Mensajes rápidos que tienen sentido en la etapa del chat (los demás
+    // quedan en "/"). Sin repetir lo que ya ofrece la tarjeta de siguiente paso.
+    rapidosDe: function (conv, esperando) {
+      if (!conv) return [];
+      var guardado = _conv; _conv = conv;
+      try {
+        var f = ficha(), d = datos(), cot = cotizacionElegida(cotizaciones());
+        var paso = etapa(cot, d, f);
+        var lista = paso === 0 ? [] : paso === 1 ? ['imagen', 'pedirDatos'] : paso === 4 ? ['pagoRecibido'] : ['datosPago'];
+        if (esperando && paso <= 1) lista.push('seguimiento');
+        var p = proximo(cot, d, f, null);
+        var enPaso = [p && p.btn && p.btn[0], p && p.alt && p.alt[0]].map(function (x) { return String(x || '').replace(/^msg:/, ''); });
+        return lista.filter(function (k) { return enPaso.indexOf(k) === -1; });
+      } catch (e) { return []; }
+      finally { _conv = guardado; }
+    },
     cotizacionDe: function (conv) {
       var guardado = _conv; _conv = conv;
       try { var c = cotizacionElegida(cotizaciones()); return c ? { num: numCot(c.x), total: c.x.total } : null; }
@@ -836,10 +1460,13 @@
     pintar: function (ctx, conv, mensajes) {
       var otra = !_conv || !conv || _conv.id !== conv.id;
       _ctx = ctx; _conv = conv; _mensajes = mensajes || [];
-      if (otra) { _pegar = false; _editar = false; traerNube(conv.id); }
+      if (otra) { _pegar = false; _editar = false; cerrarModalArmado(); traerNube(conv.id); }
       if (!ctx.dataset.fc) {
         ctx.dataset.fc = '1';
         ctx.addEventListener('click', alClic);
+        document.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape' && document.getElementById('fcArmadoModal')) { armado().abierto = false; cerrarModalArmado(); repintar(false); }
+        });
         ctx.addEventListener('input', alEscribir);
         ctx.addEventListener('change', alCambiar);
         ctx.addEventListener('focusout', alSalir);

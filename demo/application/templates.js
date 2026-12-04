@@ -69,10 +69,12 @@ const T = {
         <div class="item-meta">
           <span class="item-sku">${esc(item.sku)}</span>
           <span class="cpill ${cs}" onclick="openCatPicker(${i},this)">${cat} ${icon('edit', 'ico-xs')}</span>
-          <button class="iva-btn ${item.iva ? 'has-iva' : 'no-iva'}" onclick="toggleIva(${i})">${item.iva ? 'IVA 19%' : 'EXCL. IVA'}</button>
+          ${typeof existenciasBadge === 'function' ? existenciasBadge(item.sku, item.qty) : ''}
+          ${cobraIva() ? `<button class="iva-btn ${item.iva ? 'has-iva' : 'no-iva'}" onclick="toggleIva(${i})">${item.iva ? 'IVA ' + ivaTarifa() + '%' : 'EXCL. IVA'}</button>` : ''}
           <button class="note-btn" onclick="toggleNote(${i})">+ nota</button>
           ${comboBtn}
         </div>
+        ${item.descripcion ? `<div class="item-detalle">${esc(item.descripcion)}</div>` : ''}
         <input class="note-inp" id="note-${i}" style="display:${nd}" value="${esc(item.note)}"
           placeholder="Ej: incluye instalación..." oninput="dispatch({type:'UPDATE_NOTE',index:${i},note:this.value})">
       </div>
@@ -215,7 +217,7 @@ const T = {
     if (showIvaInQuote) {
       if (totalExcluido > 0 && totalGravado > 0) ivaText = 'Algunos productos excluidos de IVA';
       else if (totalExcluido > 0) ivaText = 'Productos excluidos de IVA';
-      else ivaText = 'Todos los precios incluyen IVA 19%';
+      else ivaText = 'Todos los precios incluyen IVA ' + ivaTarifa() + '%';
     }
     return `<div class="qdiscl">Precios y productos sujetos a cambios y/o disponibilidad &middot; ${ivaText}</div>`;
   },
@@ -248,7 +250,7 @@ const T = {
   // ── Cotización: bloque de condiciones (columna izquierda del pie) ──
   // `groups` viene de computeWarrantyGroups(): 1 grupo → línea simple;
   // varios → desglose con viñetas (Monitores / Portátiles / Demás productos).
-  quoteCond(validez, groups) {
+  quoteCond(validez, groups, avisoPrecio) {
     const icoCheck = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.4 2.4 4.6-5"/></svg>';
     const icoClock = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5l3 1.8"/></svg>';
     const gs = (groups && groups.length) ? groups : [{ term: '12 meses', byMaker: false }];
@@ -272,6 +274,7 @@ const T = {
       <div class="qcond-list">
         <div class="qcond-item">${icoCheck}<span>${garantiaHtml}</span></div>
         <div class="qcond-item">${icoClock}<span><strong>Validez:</strong> ${esc(validez)}</span></div>
+        ${avisoPrecio ? `<div class="qcond-item">${icoClock}<span>${esc(avisoPrecio)}</span></div>` : ''}
       </div>
       <div class="no-envio${S.incluyeEnvio ? ' si-envio' : ''}" onclick="toggleEnvio()" style="cursor:pointer">${icoTruck}<span>${envioTxt}</span></div>
       <div class="gracias">Gracias por su preferencia</div>
@@ -460,7 +463,7 @@ const T = {
     } else {
       html += `
         <div class="bsum-card"><div class="bsum-lbl">Sin IVA</div><div class="bsum-val green">${fmtCOP(tSin)}</div></div>
-        <div class="bsum-card"><div class="bsum-lbl">IVA 19%</div><div class="bsum-val amber">${fmtCOP(tIva)}</div></div>`;
+        <div class="bsum-card"><div class="bsum-lbl">IVA ${ivaTarifa()}%</div><div class="bsum-val amber">${fmtCOP(tIva)}</div></div>`;
     }
     return html;
   },
@@ -543,7 +546,7 @@ const T = {
     }
     var typeBadge = r.matchType === 'exact'
       ? `<span class="sq-badge sq-exact">${icon('check', 'ico-xs')} Exacto</span>`
-      : '<span class="sq-badge sq-equiv">\ud83d\udd04 Equivalente</span>';
+      : '<span class="sq-badge sq-equiv">Equivalente</span>';
     var rowCls = r.matchType === 'exact' ? 'row-ok' : 'row-warn';
     return `<tr class="${rowCls}" id="sqrow-${i}">
       <td><input type="checkbox" class="scan-chk sq-item-chk" checked data-idx="${i}" onchange="sqUpdateCount()"></td>
@@ -597,9 +600,9 @@ const T = {
     for (var c = 0; c < bd.companions.length; c++) {
       var comp = bd.companions[c];
       var chkId = 'bk-chk-' + itemIdx + '-' + comp.key;
-      var ivaTag = comp.iva ? '<span class="bk-tag grav">19%</span>' : '<span class="bk-tag excl">EXCL</span>';
-      var subVal = comp.on && comp.price > 0 ? (comp.iva ? fmtCOP2(comp.price / 1.19) : fmtCOP2(comp.price)) : '—';
-      var ivaVal = comp.on && comp.price > 0 && comp.iva ? fmtCOP2(comp.price - comp.price / 1.19) : '$ 0';
+      var ivaTag = comp.iva ? '<span class="bk-tag grav">' + ivaTarifa() + '%</span>' : '<span class="bk-tag excl">EXCL</span>';
+      var subVal = comp.on && comp.price > 0 ? (comp.iva ? fmtCOP2(comp.price / ivaFactor()) : fmtCOP2(comp.price)) : '—';
+      var ivaVal = comp.on && comp.price > 0 && comp.iva ? fmtCOP2(comp.price - comp.price / ivaFactor()) : '$ 0';
       rows += `<tr class="bk-row${comp.on ? '' : ' bk-off'}">
         <td>${ivaTag}</td>
         <td><input type="checkbox" id="${chkId}" ${comp.on ? 'checked' : ''}

@@ -33,7 +33,7 @@
 .bd-arte small, .bd-arte > span { color: rgba(255, 255, 255, .75); }
 
 .bd-rej { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 12px; align-items: start; }
-.bd-tarjeta { background: #fff; border-radius: 20px; padding: 20px; min-width: 0; display: grid; gap: 8px; }
+.bd-tarjeta { background: #fff; border-radius: 20px; padding: 20px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .bd-tarjeta h2 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
 .bd-h2 { margin-top: 16px !important; }
 .bd-cab-sec { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }

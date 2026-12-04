@@ -198,7 +198,11 @@
       return '<div class="bd-fila"><span class="bd-nom">' + esc(p ? p.nombre : m.sku) + '</span><span class="bd-dem">' + esc(txt) + '</span><span class="bd-dem">' + esc(hace(m.fecha)) + '</span></div>';
     }).join('') || '<p class="bd-vacio">Todavía no hay movimientos registrados en este computador.</p>';
 
-    return '<div class="bd-kpis">'
+    // Lo que los asesores prometieron averiguar en sus chats (ui/propuesta.js)
+    if (window.PropuestasDB) window.PropuestasDB.escuchar();
+    if (window.VecinosDB && window.VecinosDB.escuchar) window.VecinosDB.escuchar();
+    var porConfirmar = '<div id="prBodegaWrap">' + (window.PropuestaUI ? window.PropuestaUI.porConfirmarHtml() : '') + '</div>';
+    return porConfirmar + '<div class="bd-kpis">'
       + kpi('Para pedir', String(sug.length), agotadosDem ? agotadosDem + ' agotados que los clientes piden' : 'Productos que se están acabando', true)
       + kpi('Unidades en bodega', unidades.toLocaleString('es-CO'), ingHoy ? 'Entraron ' + ingHoy + ' hoy' : 'Sin ingresos hoy')
       + kpi('Valor del inventario', corto(valor), 'A precio de venta')
@@ -281,8 +285,8 @@
     var lista = _proveedores.map(function (p) {
       return '<div class="bd-prov"><div><b>' + esc(p.nombre) + '</b><span>' + esc([p.contacto, p.telefono, p.correo].filter(Boolean).join(' · ')) + '</span>'
         + '<div class="bd-chips">' + (p.categorias || []).map(function (c) { return '<span class="bd-chip bd-chip-ver">' + esc(c) + '</span>'; }).join('') + '</div></div>'
-        + '<span class="bd-dem">Entrega en ' + (p.entregaDias || 0) + ' días</span>'
-        + '<div class="bd-acciones">' + (p.telefono ? '<button type="button" class="bd-btn bd-btn-chico" data-bd-pedir="' + esc(p.id) + '">Pedir por WhatsApp</button>' : '')
+        + '<span class="bd-dem">Entrega en ' + (p.entregaDias || 0) + ' días' + (window.VecinosUI ? '<br>' + window.VecinosUI.resumenProveedor(p.id) : '') + '</span>'
+        + '<div class="bd-acciones">' + (window.VecinosUI ? '<button type="button" class="bd-btn bd-btn-chico" data-bd-lista="' + esc(p.id) + '">Cargar lista</button>' : '') + (p.telefono ? '<button type="button" class="bd-btn bd-btn-chico" data-bd-pedir="' + esc(p.id) + '">Pedir por WhatsApp</button>' : '')
         + '<button type="button" class="bd-btn bd-btn-chico" data-bd-editar-prov="' + esc(p.id) + '">Editar</button></div></div>';
     }).join('') || '<p class="bd-vacio">Agrega a tus proveedores: así la app sabe a quién pedirle cada cosa.</p>';
     return formHtml + '<section class="bd-tarjeta"><header class="bd-cab-sec"><h2>Proveedores</h2>' + (f ? '' : '<button type="button" class="bd-btn bd-btn-tinta bd-btn-chico" data-bd-acc="nuevo-proveedor">Nuevo proveedor</button>') + '</header>' + lista + '</section>';
@@ -296,7 +300,7 @@
         + '<label class="bd-campo"><span>WhatsApp del cliente</span><input id="bdGaTel" inputmode="tel" maxlength="20"></label>'
         + buscadorProducto('bdGaProd')
         + '<label class="bd-campo"><span>Serial</span><input id="bdGaSerial" maxlength="80"></label>'
-        + '<label class="bd-campo"><span>Venta o factura</span><input id="bdGaVenta" maxlength="40" placeholder="RC-N1-000123"></label>'
+        + '<label class="bd-campo"><span>Venta o factura</span><input id="bdGaVenta" maxlength="40" placeholder="RM-N1-000123"></label>'
         + '<label class="bd-campo"><span>Fecha de compra</span><input id="bdGaFecha" type="date"></label>'
         + '<label class="bd-campo"><span>Proveedor</span><select id="bdGaProv">' + provs + '</select></label>'
         + '<label class="bd-campo bd-ancho"><span>Qué falla</span><input id="bdGaFalla" maxlength="1000" placeholder="Lo que cuenta el cliente"></label>'
@@ -414,7 +418,12 @@
 
   function cambiarEstado(id, estado) {
     window._slDb.collection('garantias').doc(id).update({ estado: estado, actualizadoPor: correo(), actualizadoAt: firebase.firestore.FieldValue.serverTimestamp() })
-      .then(function () { toast('Garantía: ' + (ESTADOS.filter(function (x) { return x[0] === estado; })[0] || [])[1], 'success'); },
+      .then(function () {
+        var g = _garantias.filter(function (x) { return x.id === id; })[0] || {};
+        var nombreEstado = (ESTADOS.filter(function (x) { return x[0] === estado; })[0] || [])[1];
+        toast('Garantía: ' + nombreEstado, 'success');
+        if (window.Registro) Registro.anotar('garantia.estado', (g.producto || '') + ' → ' + nombreEstado, g.serial || id);
+      },
         function (e) { toast(e && e.code === 'permission-denied' ? 'Solo bodega o el jefe cambian el estado.' : 'No se pudo cambiar', 'warn'); });
   }
 
@@ -466,6 +475,7 @@
       if (t.hasAttribute('data-bd-prod')) { _sel = t.getAttribute('data-bd-prod'); pintar(); proveedorDelElegido(); var sig = $('bdIngCant') || $('bdGaSerial'); if (sig) sig.focus(); return; }
       if (t.hasAttribute('data-bd-cambiar-prod')) { _sel = ''; pintar(); return; }
       if (t.hasAttribute('data-bd-ingresar')) { _parte = 'ingresos'; _sel = t.getAttribute('data-bd-ingresar'); pintar(true); proveedorDelElegido(); var c = $('bdIngCant'); if (c) { c.focus(); c.select(); } return; }
+      if (t.hasAttribute('data-bd-lista')) { var pl = _proveedores.filter(function (x) { return x.id === t.getAttribute('data-bd-lista'); })[0]; if (window.VecinosUI) window.VecinosUI.abrirCarga(t.getAttribute('data-bd-lista'), pl ? pl.nombre : ''); return; }
       if (t.hasAttribute('data-bd-pedir')) { pedirA(t.getAttribute('data-bd-pedir')); return; }
       if (t.hasAttribute('data-bd-editar-prov')) { var pr = _proveedores.filter(function (x) { return x.id === t.getAttribute('data-bd-editar-prov'); })[0]; _form = Object.assign({ tipo: 'proveedor' }, pr || {}); _form.categorias = (pr && pr.categorias || []).slice(); pintar(true); return; }
       if (t.hasAttribute('data-bd-cat')) { var cat = t.getAttribute('data-bd-cat'); var cs = _form.categorias = _form.categorias || []; var i = cs.indexOf(cat); if (i >= 0) cs.splice(i, 1); else cs.push(cat); t.classList.toggle('on'); t.setAttribute('aria-pressed', String(i < 0)); return; }
@@ -483,6 +493,9 @@
     p.addEventListener('input', function (e) { if (e.target && e.target.hasAttribute('data-bd-buscar')) buscar(e.target); });
   }
 
+  // Listas de vecinos: se leen al abrir Proveedores y el resumen se repinta al llegar
+  document.addEventListener('sl:vecinos', function () { if (visible() && _parte === 'proveedores' && !_form) pintar(); });
+
   if (window.TiendaApp && window.TiendaApp.listo) {
     window.TiendaApp.listo.then(function (db) {
       _db = db;
@@ -496,7 +509,7 @@
     var envuelta = function (t) {
       if (t === 'bodega') panel();
       var r = original.apply(this, arguments);
-      if (t === 'bodega') pintar();
+      if (t === 'bodega') { pintar(); if (window.VecinosUI) window.VecinosUI.cargar(); }
       return r;
     };
     envuelta._riel = original._riel;
@@ -506,5 +519,9 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', panel);
   else panel();
 
-  window.Bodega = { abrir: function (parte) { if (parte) _parte = parte; switchTab('bodega'); } };
+  window.Bodega = {
+    abrir: function (parte) { if (parte) _parte = parte; switchTab('bodega'); },
+    // Para el buscador (Ctrl K): empieza a oír y devuelve lo que ya llegó
+    datos: function () { escuchar(); return { garantias: _garantias.slice(), proveedores: _proveedores.slice() }; }
+  };
 })();

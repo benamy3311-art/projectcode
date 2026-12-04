@@ -8,6 +8,8 @@
 //   - Chats de WhatsApp que llegaron y nadie ha abierto.
 //   - Recordatorios del chat (domain/recordatorios.js): datos pedidos sin
 //     respuesta, venta sin pago, pago rechazado y "¿cómo te llegó?".
+//     Lo pospuesto o cerrado en la bandeja de Chats no se repite aquí, y
+//     "Recordar mañana" pospone el chat igual que en la bandeja.
 //
 // Para cada cotización hay un mensaje listo según cuántas veces se le ha
 // escrito (qué le pareció → ajustarla → precio especial → último aviso). El
@@ -15,15 +17,21 @@
 // solo falta darle Enviar. Al hacerlo, el seguimiento queda anotado en las
 // notas de la cotización y el aviso vuelve en 2 días si no pasa nada.
 //
-// Envío automático por la API de WhatsApp: llega con la fase 2 del buzón
-// (necesita una plantilla aprobada por Meta, porque pasadas 24 h desde el
-// último mensaje del cliente no se puede escribir texto libre).
+// Retomar en lote usa una plantilla aprobada por Meta, apta para chats
+// cuya ventana de 24 h ya cerró.
 //
 // No usa campos nuevos en Firestore: estado, estadoUpdatedAt, clienteTel y
 // crmNotas ya existen en user_quotes (pushCrm de quotes-sync.js).
 //
+// "Ventas en curso": las propuestas de los chats listas para responder o
+// esperando una confirmación (ui/propuesta.js, PropuestaUI.listos()).
+//
+// "Mantenimientos": equipos de clientes con el mantenimiento vencido o cerca
+// (ui/equipos-cliente.js; salvo en las instancias con equiposCliente: false). Tocar uno
+// abre la línea de vida del equipo, con el botón para escribirle al cliente.
+//
 // Globales que expone (window.*):
-//   Seguimiento.contar()   — pendientes (cotizaciones + chats sin abrir)
+//   Seguimiento.contar()   — pendientes (cotizaciones + chats sin abrir + recordatorios + mantenimientos)
 //   Seguimiento.abrir()    — abre la vista
 //
 // Depende de: services.js (getHist, histKey, _histNeedsFollowUp,
@@ -89,7 +97,14 @@
       var c = convs[x.id] || {};
       return { id: x.id, f: x.f, nombre: (x.f.datos && x.f.datos.nombre) || c.nombre || '', ultimoClienteAt: ms(c.ultimoAt) };
     });
-    return window.Recordatorios.de({ fichas: fichas });
+    // Lo pospuesto o cerrado en Chats (ui/bandeja-chat.js) no se repite aquí
+    return window.Recordatorios.de({ fichas: fichas }).filter(function (r) { return !fueraDeBandeja(convs[r.id]); });
+  }
+  // Pospuesto o cerrado en la bandeja de Chats: hoy no toca
+  function fueraDeBandeja(c) {
+    if (!c || !window.Bandeja) return false;
+    var b = window.Bandeja.bandeja(c, Date.now());
+    return b === 'pospuesto' || b === 'cerrado';
   }
   function claveRec(r) { return r.id + '|' + r.tipo; }
 
@@ -98,7 +113,7 @@
     var ahora = Date.now();
     return window.WaInbox.convs().filter(function (c) {
       var t = ms(c.ultimoAt);
-      return c.noLeidos > 0 && t && (ahora - t) >= CHAT_ESPERA_MIN * 60000;
+      return c.noLeidos > 0 && t && (ahora - t) >= CHAT_ESPERA_MIN * 60000 && !fueraDeBandeja(c);
     });
   }
 
@@ -398,12 +413,22 @@
       + '</div>';
   }
 
+  // Equipos que ya necesitan mantenimiento (vacío si la instancia no usa equipos)
+  function mantenimientos() { return window.EquiposCliente && window.EquiposCliente.activo() ? window.EquiposCliente.pendientes() : []; }
+  function filaMant(x) {
+    var EC = window.EquiposCliente;
+    return '<button type="button" class="sg-fila sg-fila-chat" data-sg-mant="' + esc(x.equipo.id) + '">'
+      + '<span class="sg-fila-a"><b>' + esc(x.cliente.nombre) + '</b><span>' + esc(EC.nombreEquipo(x.equipo)) + '</span></span>'
+      + '<span class="sg-fila-b">' + EC.pastilla(x.equipo) + '</span></button>';
+  }
+
   function pintar() {
     var p = panel();
     if (!p) return;
     var ps = pendientes();
     var chats = chatsEsperando();
     var recs = recordatorios();
+    var mants = mantenimientos();
     if (_selRec && !recs.some(function (r) { return claveRec(r) === _selRec; })) _selRec = '';
     if (_sel && !ps.some(function (q) { return q.x.id === _sel; })) _sel = '';
     if (!_sel && !_selRec) { if (recs.length) _selRec = claveRec(recs[0]); else if (ps.length) _sel = ps[0].x.id; }
@@ -414,11 +439,12 @@
 
     var manana = prox ? ' Mañana te recordamos ' + prox + '.' : '';
     var titulo, sub;
-    var n = ps.length + recs.length;
+    var n = ps.length + recs.length + mants.length;
     if (n) {
       titulo = n + (n === 1 ? ' cliente espera' : ' clientes esperan') + ' tu mensaje';
       sub = ps.length ? 'Hay ' + fmtCOP(total) + ' en cotizaciones sin respuesta. Escríbeles antes de que compren en otro lado.'
-        : 'Datos, pagos y entregas pendientes. Un mensaje a tiempo cierra la venta.';
+        : (!recs.length && mants.length ? 'Equipos que ya necesitan mantenimiento. Un mensaje a tiempo trae al cliente de vuelta.'
+        : 'Datos, pagos y entregas pendientes. Un mensaje a tiempo cierra la venta.');
     } else if (chats.length) {
       titulo = chats.length + (chats.length === 1 ? ' chat sin abrir' : ' chats sin abrir');
       sub = 'No hay cotizaciones sin respuesta. Abre los chats para que nadie se quede esperando.' + manana;
@@ -428,6 +454,18 @@
     }
 
     var listaHtml = '';
+    // Propuestas de los chats (ui/propuesta.js): primero las listas para responder
+    var props = window.PropuestaUI ? window.PropuestaUI.listos() : [];
+    if (props.length) {
+      listaHtml += '<h3 class="sg-grupo">Ventas en curso <span>' + props.length + '</span></h3>' + props.map(function (x) {
+        return '<button type="button" class="sg-fila sg-fila-chat" data-sg-chat="' + esc(x.waId) + '">'
+          + '<span class="sg-fila-a"><b>' + esc(x.nombre) + '</b><span>' + esc(x.detalle) + '</span></span>'
+          + '<span class="sg-fila-b"><span class="sg-txt">' + esc(x.producto) + '</span></span></button>';
+      }).join('');
+    }
+    if (mants.length) {
+      listaHtml += '<h3 class="sg-grupo">Mantenimientos <span>' + mants.length + '</span></h3>' + mants.map(filaMant).join('');
+    }
     if (recs.length) {
       listaHtml += '<h3 class="sg-grupo">Recordatorios <span>' + recs.length + '</span></h3>' + recs.map(filaRec).join('');
     }
@@ -439,7 +477,8 @@
     if (prox && ps.length) listaHtml += '<p class="sg-pie">Mañana se suman ' + prox + '.</p>';
 
     p.innerHTML = '<div class="sg-in">'
-      + '<header class="sg-cab"><p class="sg-eti">Seguimiento</p><h1>' + esc(titulo) + '</h1><p class="sg-sub">' + esc(sub) + '</p></header>'
+      + '<header class="sg-cab"><p class="sg-eti">Seguimiento</p><h1>' + esc(titulo) + '</h1><p class="sg-sub">' + esc(sub) + '</p>'
+        + (window.CampanasUI ? '<button type="button" class="sg-btn sg-lote" data-sg-lote="1">Retomar en lote</button>' : '') + '</header>'
       + '<div class="sg-cuerpo">'
         + '<section class="sg-lista" aria-label="Pendientes">' + listaHtml + '</section>'
         + '<section class="sg-det" aria-live="polite">' + (recActual ? detalleRec(recActual) : detalle(actual && actual.x, ps.length > 0)) + '</section>'
@@ -462,6 +501,7 @@
       if (f) { guardarBorrador(); _sel = f.getAttribute('data-sg'); _selRec = ''; pintar(); return; }
       var rf = e.target.closest('[data-sg-rec]');
       if (rf) { guardarBorrador(); _selRec = rf.getAttribute('data-sg-rec'); _sel = ''; pintar(); return; }
+      if (e.target.closest('[data-sg-lote]') && window.CampanasUI) { window.CampanasUI.abrir(); return; }
       var ra = e.target.closest('[data-sg-racc]');
       if (ra && _selRec) {
         var r = recordatorios().filter(function (x) { return claveRec(x) === _selRec; })[0];
@@ -469,7 +509,19 @@
         var acc2 = ra.getAttribute('data-sg-racc');
         if (acc2 === 'enviar') enviarRec(r);
         else if (acc2 === 'chat') abrirChat(r.id);
-        else if (acc2 === 'posponer') { window.FichaCliente.recordado(r.id, r.tipo); _selRec = ''; refrescarTodo(); }
+        else if (acc2 === 'posponer') {
+          window.FichaCliente.recordado(r.id, r.tipo);
+          // El mismo "posponer" de la bandeja de Chats: vuelve mañana a las 9
+          var cP = window.WaInbox ? window.WaInbox.convs().filter(function (c) { return c.id === r.id; })[0] : null;
+          if (cP && r.tipo !== 'entrega' && window.BandejaChat) window.BandejaChat.posponer(cP, 'manana');
+          _selRec = ''; refrescarTodo();
+        }
+        return;
+      }
+      var mt = e.target.closest('[data-sg-mant]');
+      if (mt) {
+        var xm = mantenimientos().filter(function (x) { return x.equipo.id === mt.getAttribute('data-sg-mant'); })[0];
+        if (xm) window.EquiposCliente.abrir(xm.cliente);
         return;
       }
       var c = e.target.closest('[data-sg-chat]');
@@ -532,6 +584,8 @@
 
   document.addEventListener('sl:wa-convs', function () { insignia(); if (visible()) { guardarBorrador(); pintar(); } });
   document.addEventListener('sl:ficha', function () { insignia(); if (visible()) { guardarBorrador(); pintar(); } });
+  document.addEventListener('sl:equipos', function () { insignia(); if (visible()) { guardarBorrador(); pintar(); } });
+  document.addEventListener('sl:propuestas', function () { if (visible()) { guardarBorrador(); pintar(); } });
   // Los días cuentan solos: repasar cada 5 minutos.
   setInterval(function () { insignia(); if (visible()) { guardarBorrador(); pintar(); } }, 300000);
 
@@ -539,7 +593,8 @@
   else panel();
 
   window.Seguimiento = {
-    contar: function () { return pendientes().length + chatsEsperando().length + recordatorios().length; },
+    anotar: anotar, // ui/campanas.js: cada envío en lote queda como un seguimiento
+    contar: function () { return pendientes().length + chatsEsperando().length + recordatorios().length + mantenimientos().length; },
     abrir: function () { switchTab('seg'); }
   };
 })();

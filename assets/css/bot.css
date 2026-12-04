@@ -1,0 +1,114 @@
+/* ═══════════════════════════════════════════════════
+   BOT DE WHATSAPP — demo de la página (assets/js/bot-demo.js)
+   ═══════════════════════════════════════════════════
+   Panel carbón con la conversación en una tarjeta marfil: el producto es lo
+   único claro de la sección. Sin degradados; el color del símbolo no entra aquí.
+═══════════════════════════════════════════════════ */
+
+.bot-panel {
+  background: var(--carbon-2);
+  border-radius: var(--r-panel);
+  padding: 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+.bot-texto .etiqueta { color: var(--malva-2); }
+.bot-texto .titulo-seccion { color: var(--marfil); }
+.bot-texto .cuerpo { color: var(--malva); }
+.bot-nota { margin: 24px 0 0; font-size: 13px; line-height: 20px; color: var(--malva-2); }
+
+.bot-chat {
+  background: var(--marfil);
+  border-radius: var(--r-tarjeta);
+  padding: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.bot-cabeza {
+  display: flex; align-items: center; gap: 12px;
+  padding: 4px 4px 12px;
+  border-bottom: 1px solid rgba(25, 21, 29, .12);
+}
+.bot-cabeza .avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: #19151D; color: #F8F4F0;
+  display: grid; place-items: center; font-size: 13px; font-weight: 600; flex: none;
+}
+.bot-cabeza > span:not(.avatar):not(.bot-etiqueta) { flex: 1; min-width: 0; }
+.bot-cabeza b { display: block; font-size: 15px; color: #19151D; }
+.bot-cabeza small { font-size: 12px; color: #5A555C; }
+.bot-cabeza .bot-etiqueta {
+  margin-left: auto; font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+  text-transform: uppercase; color: #5A555C;
+}
+
+.bot-log {
+  display: flex; flex-direction: column; gap: 10px;
+  height: 420px; overflow-y: auto; padding: 4px;
+  overscroll-behavior: contain;
+}
+.bot-msg {
+  max-width: 88%; border-radius: 16px; padding: 10px 14px 8px;
+  background: #FFFFFF; color: #19151D;
+}
+.bot-msg-bot { align-self: flex-start; border-bottom-left-radius: 6px; }
+.bot-msg-cliente { align-self: flex-end; background: #E8DEE0; border-bottom-right-radius: 6px; }
+.bot-msg p { margin: 0; font-size: 15px; line-height: 22px; text-wrap: pretty; }
+.bot-msg time { display: block; margin-top: 4px; font-size: 11px; color: #5A555C; text-align: right; }
+
+.bot-tarjeta {
+  list-style: none; margin: 10px 0 0; padding: 10px 0 0;
+  border-top: 1px solid rgba(25, 21, 29, .12);
+  display: grid; gap: 8px;
+}
+.bot-tarjeta li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; font-size: 13px; line-height: 18px;
+}
+.bot-etq {
+  grid-column: 1 / -1; font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+  text-transform: uppercase; color: #5A555C;
+}
+.bot-prod { color: #19151D; }
+.bot-tarjeta b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bot-total {
+  margin-top: 4px; padding-top: 8px; border-top: 1px solid rgba(25, 21, 29, .12);
+  font-size: 15px !important;
+}
+.bot-cierre { margin: 10px 0 0; font-size: 14px; color: #19151D; }
+
+.bot-sugerencias { display: flex; flex-wrap: wrap; gap: 8px; }
+.bot-chip {
+  min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: #F2ECE9; color: #19151D; font: inherit; font-size: 13px; cursor: pointer;
+}
+.bot-chip:hover { background: #E8DEE0; }
+.bot-chip:focus-visible { outline: 2px solid #19151D; outline-offset: 2px; }
+
+.bot-entrada { display: flex; gap: 8px; align-items: center; }
+.bot-entrada input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 14px;
+  border: 0; border-radius: 12px; background: #F2ECE9;
+  font: inherit; font-size: 16px; color: #19151D;
+}
+.bot-entrada input::placeholder { color: #5A555C; }
+.bot-entrada input:focus { outline: 2px solid #19151D; outline-offset: 2px; background: #FFFFFF; }
+.bot-entrada button {
+  height: 44px; padding: 0 20px; border: 0; border-radius: 999px;
+  background: #19151D; color: #F8F4F0; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; flex: none;
+}
+.bot-entrada button:focus-visible { outline: 2px solid #19151D; outline-offset: 2px; }
+
+.solo-lector {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+@media (max-width: 899px) {
+  .bot-panel { grid-template-columns: minmax(0, 1fr); padding: 24px; gap: 32px; }
+  .bot-log { height: 360px; }
+  .bot-msg { max-width: 92%; }
+}

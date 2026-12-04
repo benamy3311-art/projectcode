@@ -230,14 +230,33 @@ body.lg-locked {
   color: var(--gray-500, #6b7280);
 }
 
-.lg-check input {
+/* Casilla propia: los estilos generales de input (styles.css, tema-gusto.css)
+   le quitaban la apariencia nativa y la marca, y al tocarla no cambiaba nada
+   a la vista. Aquí se dibuja entera: vacía con borde, marcada en tinta. */
+.lg-check input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
   flex: 0 0 auto;
-  width: 17px;
-  height: 17px;
-  margin: 1px 0 0;
-  accent-color: var(--accent, #2563eb);
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--tinta-3, #6B6E79);
+  border-radius: 7px;
+  background: var(--tarjeta, #fff) no-repeat center / 14px 14px;
+  box-shadow: none;
   cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, transform .12s ease;
 }
+.lg-check input[type="checkbox"]:checked {
+  border-color: var(--tinta, #141519);
+  background-color: var(--tinta, #141519);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+}
+.lg-check input[type="checkbox"]:active { transform: scale(.92); }
+.lg-check input[type="checkbox"]:focus-visible { outline: 2px solid var(--tinta, #141519); outline-offset: 2px; }
+.lg-check:has(input:checked) { border-color: var(--tinta-3, #6B6E79); }
 
 .lg-check b {
   color: var(--gray-900, #111827);

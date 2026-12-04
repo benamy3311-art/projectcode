@@ -26,7 +26,8 @@
 //   decodeQrFromImageData(imageData)  — ImageData de canvas → payload string o null
 //   decodeQrFromImageFile(file)       — File → Promise<payload string o null>
 //
-// Depende de: vendor/qrcode-generator.js (window.qrcode), vendor/jsqr.js (window.jsQR)
+// Depende de: vendor/qrcode-generator.js (window.qrcode), vendor/jsqr.js (window.jsQR,
+//   diferido: lo baja decodeQrFromImageFile con CargaDiferida)
 // Requiere DOM: ninguno propio — decodeQrFromImageData recibe un
 //   ImageData ya extraído (el caller hace el canvas)
 // ============================================================
@@ -101,9 +102,20 @@
   // Se usa ANTES de mandar la imagen a la IA: si ya trae QR no hace
   // falta gastar la llamada — y sigue funcionando aunque Gemini/OpenAI
   // estén caídos, porque no depende de ninguno de los dos.
+  // El lector (vendor/jsqr.js, ~250 KB) no va en el arranque: se baja la
+  // primera vez que alguien escanea una foto (infrastructure/carga-diferida.js).
+  function lectorListo() {
+    if (typeof jsQR === 'function') return Promise.resolve(true);
+    if (!window.CargaDiferida) return Promise.resolve(false);
+    return window.CargaDiferida.modulo('lectorQr').then(function () { return typeof jsQR === 'function'; }, function () { return false; });
+  }
+
   window.decodeQrFromImageFile = function (file) {
+    if (!file) return Promise.resolve(null);
+    return lectorListo().then(function (ok) { return ok ? leerImagen(file) : null; });
+  };
+  function leerImagen(file) {
     return new Promise(function (resolve) {
-      if (!file || typeof jsQR !== 'function') { resolve(null); return; }
       var img = new Image();
       var url = URL.createObjectURL(file);
       img.onload = function () {
@@ -125,5 +137,5 @@
       img.onerror = function () { URL.revokeObjectURL(url); resolve(null); };
       img.src = url;
     });
-  };
+  }
 })();

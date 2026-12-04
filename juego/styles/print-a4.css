@@ -330,8 +330,8 @@
   margin-right: 2.6mm;
   padding: .5mm 1.4mm;
   text-align: center;
-  border-radius: 1mm;
-  background: #f8fafc;
+  border-radius: 999px;
+  background: #fff;
   border: .3mm solid var(--line);
   font-size: 6.2pt;
   font-weight: 700;
@@ -362,14 +362,22 @@
 
 /* Procesador y gráfica: lo primero que compara el cliente */
 .emp-spec.hero b {
-  background: var(--blue-lt);
-  border-color: #bfdbfe;
-  color: var(--blue);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
 }
 
 .emp-spec.hero i {
-  color: var(--blue);
+  color: var(--ink);
   font-weight: 600;
+}
+
+.emp-it-detalle {
+  font-size: 7.4pt;
+  color: var(--ink-3);
+  line-height: 1.45;
+  white-space: pre-line;
+  margin-top: .8mm;
 }
 
 .emp-it-nota {

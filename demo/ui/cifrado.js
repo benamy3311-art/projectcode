@@ -328,6 +328,7 @@
       + '<label class="cf-confirm" for="cfLast">Para confirmar, escribe el último grupo de la llave'
       + '<input class="cf-input cf-input-sm" id="cfLast" type="text" maxlength="4" autocomplete="off" spellcheck="false"></label>'
       + '<div class="cf-err" id="cfErr" hidden></div>'
+      + '<p class="cf-falta" id="cfFalta" aria-live="polite"></p>'
       + '<div class="lg-actions">'
       + '  <button type="button" class="lg-btn-ghost" data-a="no">Cancelar</button>'
       + '  <button type="button" class="lg-btn" data-a="si" disabled>Activar cifrado</button>'
@@ -337,10 +338,22 @@
     var last = card.querySelector('#cfLast');
     var err = card.querySelector('#cfErr');
     var ok = card.querySelector('[data-a="si"]');
+    var falta = card.querySelector('#cfFalta');
 
+    // El botón solo se activa con las dos cosas; mientras tanto se dice cuál falta.
     function validar() {
-      ok.disabled = !(saved.checked && normalizarGrupo(last.value) === normalizarGrupo(ultimo));
+      var escrito = normalizarGrupo(last.value);
+      var grupoOk = escrito === normalizarGrupo(ultimo);
+      ok.disabled = !(saved.checked && grupoOk);
+      var msg = '';
+      if (escrito.length === 4 && !grupoOk) msg = 'Ese no es el último grupo de la llave. Revísalo.';
+      else if (!saved.checked && !grupoOk) msg = 'Para activar: marca la casilla y escribe el último grupo de la llave.';
+      else if (!saved.checked) msg = 'Falta marcar la casilla de arriba.';
+      else if (!grupoOk) msg = 'Falta escribir el último grupo de la llave.';
+      falta.textContent = msg;
+      falta.hidden = !msg;
     }
+    validar();
     saved.addEventListener('change', validar);
     last.addEventListener('input', validar);
 
