@@ -106,7 +106,7 @@
 .burbuja-cot-cabeza { display: grid; line-height: 18px; }
 .burbuja-cot-cabeza b { font-size: 14px; white-space: nowrap; }
 .burbuja-cot-cabeza small { font-size: 12px; }
-.burbuja-cot-total { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.burbuja-cot-total { font-size: 20px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; }
 .burbuja-cot .chip { grid-column: 1 / -1; justify-self: start; }
 
 @media (min-width: 900px) {
